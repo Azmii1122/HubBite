@@ -82,6 +82,11 @@ class Store extends Model
         return $this->hasMany(StoreVisit::class, 'store_id', 'id');
     }
 
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class, 'store_id', 'id');
+    }
+
     // Compatibility accessors for Buyer/Customer UI
     public function getNameAttribute(): string
     {

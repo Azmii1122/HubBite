@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Profile;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\Profile\ProfileService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,6 +14,10 @@ use Illuminate\Validation\Rule;
 class ProfileController extends Controller
 {
     use ApiResponse;
+
+    public function __construct(
+        private readonly ProfileService $profileService,
+    ) {}
 
     /**
      * Show the authenticated user's profile.
@@ -51,19 +56,10 @@ class ProfileController extends Controller
             ],
         ]);
 
-        $user->fill([
-            'username' => $validated['username'] ?? $validated['name'],
-            'email' => $validated['email'],
-        ]);
-
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
-
-        $user->save();
+        $updatedUser = $this->profileService->updateProfile($user, $validated);
 
         return $this->successResponse(
-            UserResource::make($user->fresh())->resolve(),
+            UserResource::make($updatedUser)->resolve(),
             'Profil berhasil diperbarui.',
         );
     }
@@ -77,9 +73,7 @@ class ProfileController extends Controller
             'password' => ['required', 'current_password'],
         ]);
 
-        $user = $request->user();
-        $user->tokens()->delete();
-        $user->delete();
+        $this->profileService->deleteAccount($request->user());
 
         return $this->successResponse(null, 'Akun berhasil dihapus.');
     }

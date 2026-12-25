@@ -1,0 +1,223 @@
+// HubBite Database Schema (DBML for dbdiagram.io)
+// Generated from Laravel migrations & Eloquent models.
+// Note: Laravel infrastructure tables (cache, cache_locks, jobs, job_batches,
+// failed_jobs, sessions, password_reset_tokens, personal_access_tokens) are omitted
+// to keep the domain ERD focused and readable.
+
+Project HubBite {
+  database_type: 'MySQL'
+  Note: '''
+    # HubBite Database Schema
+    Campus food ordering platform connecting Buyers, Merchants (Stores), and Admins.
+  '''
+}
+
+// =============================================================================
+// Auth & Users
+// =============================================================================
+
+Table users [headercolor: #2563EB] {
+  user_id bigint [pk, increment]
+  username varchar(255) [not null]
+  email varchar(255) [not null, unique]
+  email_verified_at timestamp
+  password varchar(255) [not null]
+  role varchar(255) [not null, default: 'buyer', note: 'admin | merchant | buyer']
+  remember_token varchar(100)
+
+  Note: 'Primary key is user_id (not id). Eloquent timestamps are disabled ($timestamps = false).'
+}
+
+// =============================================================================
+// Merchant & Catalog
+// =============================================================================
+
+Table stores [headercolor: #059669] {
+  id bigint [pk, increment]
+  user_id bigint [note: 'Owner (merchant) user_id']
+  store_name varchar(255) [not null]
+  slug varchar(255) [not null, unique]
+  campus_hub varchar(255) [not null, default: 'Campus Hub - Central']
+  category varchar(255) [not null, default: 'Aneka Makanan']
+  description text
+  address text
+  contact varchar(255)
+  opening_time varchar(10) [not null, default: '08:00']
+  closing_time varchar(10) [not null, default: '21:00']
+  store_status varchar(255) [not null, default: 'open', note: 'open | closed']
+  crowd_status varchar(255) [not null, default: 'low', note: 'low | medium | high']
+  is_live boolean [not null, default: false]
+  is_verified boolean [not null, default: true]
+  allow_delivery boolean [not null, default: true]
+  is_popular boolean [not null, default: false]
+  rating decimal(3,1) [not null, default: 4.8]
+  rating_count varchar(255) [not null, default: '1.2K+ Rating']
+  distance varchar(255) [not null, default: '1.0 km']
+  delivery_time varchar(255) [not null, default: '15-25 min']
+  avatar varchar(255)
+  banner_image varchar(255)
+  wallet_balance decimal(12,2) [not null, default: 0]
+  created_at timestamp
+  updated_at timestamp
+
+  Note: 'Unified table for Store and Merchant compatibility alias model.'
+}
+
+Table categories [headercolor: #059669] {
+  id bigint [pk, increment]
+  name varchar(255) [not null]
+  slug varchar(255) [not null, unique]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table menus [headercolor: #059669] {
+  id bigint [pk, increment]
+  store_id bigint [not null]
+  category_id bigint
+  name varchar(255) [not null]
+  slug varchar(255)
+  description text
+  price decimal(12,2) [not null]
+  discount_price decimal(12,2)
+  image varchar(255)
+  stock int [not null, default: 50]
+  availability_status boolean [not null, default: true]
+  is_bestseller boolean [not null, default: false]
+  is_popular_campus boolean [not null, default: false]
+  deleted_at timestamp [note: 'SoftDeletes']
+  created_at timestamp
+  updated_at timestamp
+
+  Note: 'Unified table for Menu and Product compatibility alias model.'
+}
+
+Table store_visits [headercolor: #059669] {
+  id bigint [pk, increment]
+  store_id bigint [not null]
+  ip_address varchar(45)
+  visited_at timestamp
+  converted boolean [not null, default: false]
+  created_at timestamp
+  updated_at timestamp
+}
+
+// =============================================================================
+// Orders, Cart & Payments
+// =============================================================================
+
+Table cart_items [headercolor: #D97706] {
+  id bigint [pk, increment]
+  user_id bigint [not null]
+  menu_id bigint [not null]
+  quantity int [not null, default: 1]
+  notes varchar(255)
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table orders [headercolor: #D97706] {
+  id bigint [pk, increment]
+  order_code varchar(255) [not null, unique]
+  order_number varchar(255)
+  user_id bigint [note: 'Buyer user_id']
+  store_id bigint [not null]
+  customer_name varchar(255) [not null, default: 'Pelanggan HubBite']
+  delivery_address text
+  customer_location varchar(255)
+  service_type varchar(255) [not null, default: 'delivery', note: 'dine_in | takeaway | delivery']
+  delivery_type varchar(255) [not null, default: 'reguler', note: 'reguler | express | pickup']
+  delivery_fee decimal(12,2) [not null, default: 0]
+  table_number varchar(255)
+  special_notes text
+  payment_method varchar(255) [not null, default: 'qris', note: 'qris | tunai | cash | transfer | hubpay']
+  payment_status varchar(255) [not null, default: 'pending', note: 'pending | paid | failed']
+  order_status varchar(255) [not null, default: 'new', note: 'new | cooking | ready | completed | declined | cancelled']
+  subtotal decimal(12,2) [not null]
+  total decimal(12,2) [not null]
+  qris_code text
+  is_priority boolean [not null, default: false]
+  decline_reason text
+  preparation_time_minutes int
+  received_at timestamp
+  cooking_at timestamp
+  ready_at timestamp
+  completed_at timestamp
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    order_number
+    (store_id, order_status)
+  }
+}
+
+Table order_items [headercolor: #D97706] {
+  id bigint [pk, increment]
+  order_id bigint [not null]
+  menu_id bigint
+  menu_name varchar(255) [not null, note: 'Snapshot of menu name at order time']
+  price decimal(12,2) [not null]
+  quantity int [not null, default: 1]
+  subtotal decimal(12,2) [not null]
+  notes varchar(255)
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table payments [headercolor: #D97706] {
+  id bigint [pk, increment]
+  order_id bigint [not null]
+  payment_method varchar(255) [not null]
+  payment_status varchar(255) [not null, default: 'pending']
+  amount decimal(12,2) [not null]
+  paid_at timestamp
+  created_at timestamp
+  updated_at timestamp
+
+  Note: 'Modeled as HasOne on Order::payment(), though order_id has no unique constraint at DB level.'
+}
+
+// =============================================================================
+// Table Groups
+// =============================================================================
+
+TableGroup auth_users [color: #2563EB] {
+  users
+}
+
+TableGroup merchant_catalog [color: #059669] {
+  stores
+  categories
+  menus
+  store_visits
+}
+
+TableGroup orders_checkout [color: #D97706] {
+  cart_items
+  orders
+  order_items
+  payments
+}
+
+// =============================================================================
+// Relationships
+// =============================================================================
+
+Ref: stores.user_id > users.user_id [delete: set null]
+
+Ref: menus.store_id > stores.id [delete: cascade]
+Ref: menus.category_id > categories.id [delete: set null]
+
+Ref: store_visits.store_id > stores.id [delete: cascade]
+
+Ref: cart_items.user_id > users.user_id [delete: cascade]
+Ref: cart_items.menu_id > menus.id [delete: cascade]
+
+Ref: orders.user_id > users.user_id [delete: set null]
+Ref: orders.store_id > stores.id [delete: cascade]
+
+Ref: order_items.order_id > orders.id [delete: cascade]
+Ref: order_items.menu_id > menus.id [delete: set null]
+
+Ref: payments.order_id > orders.id [delete: cascade]

@@ -1,12 +1,11 @@
 <?php
 
+use App\Http\Controllers\Customer\DashboardController as CustomerDashboardController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::get('/', [CustomerDashboardController::class, 'index'])->name('home');
 
 Route::get('/dashboard', function () {
     $user = Auth::user();

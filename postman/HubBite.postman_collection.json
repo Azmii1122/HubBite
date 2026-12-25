@@ -21,7 +21,8 @@
     { "key": "order_code", "value": "" },
     { "key": "order_id", "value": "1" },
     { "key": "menu_id", "value": "1" },
-    { "key": "user_id", "value": "1" }
+    { "key": "user_id", "value": "1" },
+    { "key": "review_id", "value": "1" }
   ],
   "item": [
     {
@@ -238,6 +239,66 @@
             "header": [{ "key": "Accept", "value": "application/json" }],
             "url": "{{base_url}}/api/customer/orders/{{order_id}}"
           }
+        },
+        {
+          "name": "List My Reviews",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/customer/reviews"
+          }
+        },
+        {
+          "name": "Create Rating & Review (Completed Order)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data && res.data.id) {",
+                  "    pm.collectionVariables.set('review_id', String(res.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Makanannya enak banget dan cepat sampai!\"\n}"
+            },
+            "url": "{{base_url}}/api/customer/orders/{{order_id}}/review"
+          }
+        },
+        {
+          "name": "Update Rating & Review",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 4,\n  \"comment\": \"Rasanya mantap, porsinya pas.\"\n}"
+            },
+            "url": "{{base_url}}/api/customer/reviews/{{review_id}}"
+          }
+        },
+        {
+          "name": "Delete Rating & Review",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/customer/reviews/{{review_id}}"
+          }
         }
       ]
     },
@@ -299,7 +360,15 @@
           }
         },
         {
-          "name": "Update Store Settings",
+          "name": "Get Seller Settings (Account & Store)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/seller/settings"
+          }
+        },
+        {
+          "name": "Update Seller Account & Contact (Tab 1)",
           "request": {
             "method": "PUT",
             "header": [
@@ -308,7 +377,37 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"store_name\": \"Warung Geprek Mantap\",\n  \"address\": \"Jl. Telekomunikasi No. 1\",\n  \"description\": \"Ayam geprek terenak di kampus\",\n  \"contact\": \"08123456789\",\n  \"opening_time\": \"08:00\",\n  \"closing_time\": \"21:00\"\n}"
+              "raw": "{\n  \"username\": \"Pemilik Warung\",\n  \"email\": \"seller@hubbite.test\",\n  \"contact\": \"081234567890\"\n}"
+            },
+            "url": "{{base_url}}/api/seller/settings/account"
+          }
+        },
+        {
+          "name": "Update Seller Password (Tab 1)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"password123\",\n  \"password\": \"newpassword123\",\n  \"password_confirmation\": \"newpassword123\"\n}"
+            },
+            "url": "{{base_url}}/api/seller/settings/password"
+          }
+        },
+        {
+          "name": "Update Store Operational & Banner (Tab 2)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store_name\": \"Warung Geprek Mantap\",\n  \"address\": \"Jl. Telekomunikasi No. 1\",\n  \"description\": \"Ayam geprek terenak di kampus\",\n  \"opening_time\": \"08:00\",\n  \"closing_time\": \"21:00\",\n  \"banner_image_url\": \"https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1200&q=80\"\n}"
             },
             "url": "{{base_url}}/api/seller/settings"
           }
@@ -456,6 +555,14 @@
           "request": {
             "method": "GET",
             "url": "{{base_url}}/api/seller/analytics/export?period=30days"
+          }
+        },
+        {
+          "name": "List Store Reviews & Ratings",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/seller/reviews?rating=all&search="
           }
         }
       ]

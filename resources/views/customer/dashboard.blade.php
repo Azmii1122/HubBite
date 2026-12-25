@@ -9,13 +9,17 @@
                     Kuliner Kampus Terdekat
                 </span>
                 <h1 class="text-3xl sm:text-4xl font-black tracking-tight">
-                    Mau makan apa hari ini, {{ Auth::user()->name }}?
+                    @auth
+                        Mau makan apa hari ini, {{ Auth::user()->name }}?
+                    @else
+                        Mau makan apa hari ini di kampus?
+                    @endauth
                 </h1>
                 <p class="text-sm text-orange-50">
                     Pesan makanan favorit dari kantin dan warung sekitar kampus dengan cepat.
                 </p>
 
-                <form method="GET" action="{{ route('customer.dashboard') }}" class="pt-3 flex items-center gap-2">
+                <form method="GET" action="{{ Auth::check() ? route('customer.dashboard') : route('home') }}" class="pt-3 flex items-center gap-2">
                     <input type="text"
                            name="q"
                            value="{{ $search ?? '' }}"
@@ -25,6 +29,15 @@
                         Cari
                     </button>
                 </form>
+
+                @guest
+                    <div class="pt-2 flex flex-wrap items-center gap-3 text-xs text-orange-50">
+                        <span>Masuk untuk melihat detail menu, memilih warung, dan mulai memesan.</span>
+                        <a href="{{ route('login') }}" class="underline font-bold text-white hover:text-orange-100">
+                            Masuk Sekarang →
+                        </a>
+                    </div>
+                @endguest
             </div>
         </div>
 
@@ -33,7 +46,13 @@
             <div class="flex items-center justify-between">
                 <div>
                     <h2 class="text-xl font-extrabold text-gray-900">Warung & Gerai Pilihan</h2>
-                    <p class="text-xs text-gray-500">Klik gerai untuk melihat seluruh daftar menunya</p>
+                    <p class="text-xs text-gray-500">
+                        @auth
+                            Klik gerai untuk melihat seluruh daftar menunya
+                        @else
+                            Login terlebih dahulu untuk membuka detail gerai dan memesan menu
+                        @endauth
+                    </p>
                 </div>
             </div>
 
@@ -72,11 +91,23 @@
             <div class="flex items-center justify-between">
                 <div>
                     <h2 class="text-xl font-extrabold text-gray-900">Menu Terlaris Kampus</h2>
-                    <p class="text-xs text-gray-500">Langsung tambahkan ke keranjang dan checkout</p>
+                    <p class="text-xs text-gray-500">
+                        @auth
+                            Langsung tambahkan ke keranjang dan checkout
+                        @else
+                            Klik menu untuk login dan melihat detail lengkapnya
+                        @endauth
+                    </p>
                 </div>
-                <a href="{{ route('customer.checkout.index') }}" class="text-xs font-bold text-brand-600 hover:text-brand-700">
-                    Buka Keranjang (<span x-text="totalItems"></span>) →
-                </a>
+                @auth
+                    <a href="{{ route('customer.checkout.index') }}" class="text-xs font-bold text-brand-600 hover:text-brand-700">
+                        Buka Keranjang (<span x-text="totalItems"></span>) →
+                    </a>
+                @else
+                    <a href="{{ route('login') }}" class="text-xs font-bold text-brand-600 hover:text-brand-700">
+                        Masuk untuk Memesan →
+                    </a>
+                @endauth
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -89,18 +120,33 @@
                                 <p class="text-xs text-gray-400 mt-1 line-clamp-2">{{ $menu->description }}</p>
                                 <p class="text-base font-black text-gray-900 mt-3">{{ $menu->formatted_price }}</p>
                             </div>
-                            <div class="w-24 h-24 rounded-2xl overflow-hidden bg-gray-100 shrink-0 cursor-pointer"
-                                 @click="openProductDetail({{ json_encode($menu) }})">
-                                <img src="{{ $menu->image }}" alt="{{ $menu->name }}" class="w-full h-full object-cover">
-                            </div>
+                            @auth
+                                <div class="w-24 h-24 rounded-2xl overflow-hidden bg-gray-100 shrink-0 cursor-pointer"
+                                     @click="openProductDetail({{ json_encode($menu) }})">
+                                    <img src="{{ $menu->image }}" alt="{{ $menu->name }}" class="w-full h-full object-cover">
+                                </div>
+                            @else
+                                <a href="{{ route('login') }}"
+                                   class="w-24 h-24 rounded-2xl overflow-hidden bg-gray-100 shrink-0 block"
+                                   title="Masuk untuk melihat detail menu">
+                                    <img src="{{ $menu->image }}" alt="{{ $menu->name }}" class="w-full h-full object-cover">
+                                </a>
+                            @endauth
                         </div>
                         <div class="mt-4 pt-3 border-t border-gray-50 flex items-center justify-between">
                             <span class="text-[11px] text-gray-400">Stok: {{ $menu->stock }}</span>
-                            <button type="button"
-                                    @click="addToCart({{ json_encode($menu) }})"
-                                    class="border border-brand-500 text-brand-600 hover:bg-brand-500 hover:text-white px-5 py-1.5 rounded-xl text-xs font-bold transition">
-                                + TAMBAH
-                            </button>
+                            @auth
+                                <button type="button"
+                                        @click="addToCart({{ json_encode($menu) }})"
+                                        class="border border-brand-500 text-brand-600 hover:bg-brand-500 hover:text-white px-5 py-1.5 rounded-xl text-xs font-bold transition">
+                                    + TAMBAH
+                                </button>
+                            @else
+                                <a href="{{ route('login') }}"
+                                   class="border border-brand-500 text-brand-600 hover:bg-brand-500 hover:text-white px-5 py-1.5 rounded-xl text-xs font-bold transition">
+                                    Lihat & Pesan
+                                </a>
+                            @endauth
                         </div>
                     </div>
                 @empty

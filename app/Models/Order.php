@@ -101,6 +101,11 @@ class Order extends Model
         return $this->hasOne(Payment::class, 'order_id', 'id');
     }
 
+    public function review(): HasOne
+    {
+        return $this->hasOne(Review::class, 'order_id', 'id');
+    }
+
     public function getOrderNumberAttribute(?string $value): string
     {
         return $value ?? $this->order_code ?? ('HB-'.$this->id);

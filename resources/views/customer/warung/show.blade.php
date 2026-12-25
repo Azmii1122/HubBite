@@ -3,9 +3,11 @@
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 space-y-10">
         <!-- 1. WARUNG HERO BANNER -->
-        <div class="relative rounded-3xl overflow-hidden shadow-xl bg-gradient-to-r from-orange-600 via-amber-600 to-amber-700 min-h-[300px] sm:min-h-[360px] p-6 sm:p-12 text-white flex flex-col justify-between">
-            <div class="absolute inset-0 opacity-20 bg-cover bg-center mix-blend-overlay"
-                 style="background-image: url('{{ $warung->banner_image }}')"></div>
+        <div class="relative rounded-3xl overflow-hidden shadow-xl bg-gray-900 min-h-[300px] sm:min-h-[360px] p-6 sm:p-12 text-white flex flex-col justify-between">
+            <img src="{{ $warung->banner_image }}"
+                 alt="Banner {{ $warung->name }}"
+                 class="absolute inset-0 w-full h-full object-cover opacity-55">
+            <div class="absolute inset-0 bg-gradient-to-t from-gray-950/85 via-orange-950/45 to-orange-600/35"></div>
 
             <div class="relative z-10 text-center">
                 <span class="text-xs font-bold uppercase tracking-widest text-yellow-300">SELAMAT DATANG DI</span>
@@ -30,6 +32,7 @@
             <div class="relative z-10 flex flex-wrap items-center justify-center gap-4 sm:gap-8 pt-4 border-t border-white/20 text-xs sm:text-sm text-white/90">
                 <span class="flex items-center gap-2"><i class="fa-solid fa-phone text-yellow-300"></i> {{ $warung->phone ?? '+62 812-456-7890' }}</span>
                 <span class="flex items-center gap-2"><i class="fa-solid fa-location-dot text-yellow-300"></i> {{ $warung->address ?? 'Campus Hub HubBite' }}</span>
+                <span class="flex items-center gap-2"><i class="fa-solid fa-clock text-yellow-300"></i> {{ $warung->opening_time ?? '08:00' }} - {{ $warung->closing_time ?? '21:00' }} WIB</span>
             </div>
         </div>
 

@@ -45,6 +45,7 @@ class OrderResource extends JsonResource
             'buyer' => UserResource::make($this->whenLoaded('buyer')),
             'items' => OrderItemResource::collection($this->whenLoaded('items')),
             'payment' => PaymentResource::make($this->whenLoaded('payment')),
+            'review' => ReviewResource::make($this->whenLoaded('review')),
         ];
     }
 }

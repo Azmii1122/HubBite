@@ -4,9 +4,18 @@ namespace App\Services\Store;
 
 use App\Models\Store;
 use App\Models\User;
+use App\Services\Profile\ProfileService;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 
 class StoreService
 {
+    public function __construct(
+        private readonly ProfileService $profileService,
+    ) {}
+
     /**
      * Resolve the store belonging to a merchant user or abort with 404.
      */
@@ -104,14 +113,84 @@ class StoreService
     }
 
     /**
-     * Update store profile settings.
+     * Tab 1: Update store owner identity (username, email) and store contact.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array{user: User, store: Store}
+     */
+    public function updateOwnerAccount(User $user, Store $store, array $validated): array
+    {
+        return DB::transaction(function () use ($user, $store, $validated): array {
+            $updatedUser = $this->profileService->updateProfile($user, [
+                'username' => $validated['username'] ?? $validated['name'] ?? $user->username,
+                'email' => $validated['email'],
+            ]);
+
+            $store->update([
+                'contact' => $validated['contact'],
+            ]);
+
+            return [
+                'user' => $updatedUser,
+                'store' => $store->fresh(),
+            ];
+        });
+    }
+
+    /**
+     * Tab 2: Update store operational settings (name, description, address, hours, optional contact & banner).
      *
      * @param  array<string, mixed>  $validated
      */
-    public function updateSettings(Store $store, array $validated): Store
+    public function updateSettings(Store $store, array $validated, ?UploadedFile $bannerFile = null): Store
     {
-        $store->update($validated);
+        $bannerPath = $this->resolveBannerPath(
+            $validated['store_name'],
+            $bannerFile,
+            $validated['banner_image_url'] ?? null,
+            $store->getRawOriginal('banner_image'),
+        );
+
+        $updateData = [
+            'store_name' => $validated['store_name'],
+            'address' => $validated['address'],
+            'description' => $validated['description'] ?? null,
+            'opening_time' => $validated['opening_time'],
+            'closing_time' => $validated['closing_time'],
+            'banner_image' => $bannerPath,
+        ];
+
+        if (isset($validated['contact']) && $validated['contact'] !== '') {
+            $updateData['contact'] = $validated['contact'];
+        }
+
+        $store->update($updateData);
 
         return $store->fresh();
+    }
+
+    private function resolveBannerPath(
+        string $storeName,
+        ?UploadedFile $bannerFile,
+        ?string $bannerUrl,
+        ?string $existingPath = null,
+    ): ?string {
+        if ($bannerFile !== null) {
+            $destinationPath = public_path('uploads/banners');
+            if (! File::exists($destinationPath)) {
+                File::makeDirectory($destinationPath, 0755, true);
+            }
+
+            $fileName = time().'_'.Str::slug($storeName).'.'.$bannerFile->getClientOriginalExtension();
+            $bannerFile->move($destinationPath, $fileName);
+
+            return 'uploads/banners/'.$fileName;
+        }
+
+        if (! empty($bannerUrl)) {
+            return $bannerUrl;
+        }
+
+        return $existingPath;
     }
 }

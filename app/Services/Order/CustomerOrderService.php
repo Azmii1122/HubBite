@@ -15,7 +15,7 @@ class CustomerOrderService
      */
     public function listForCustomer(User $user): Collection
     {
-        return Order::with(['store', 'items.menu', 'buyer', 'payment'])
+        return Order::with(['store', 'items.menu', 'buyer', 'payment', 'review'])
             ->where('user_id', $user->user_id)
             ->latest('created_at')
             ->get();
@@ -30,6 +30,6 @@ class CustomerOrderService
             abort(403, 'Akses tidak diizinkan.');
         }
 
-        return $order->load(['store', 'items.menu', 'payment']);
+        return $order->load(['store', 'items.menu', 'payment', 'review']);
     }
 }

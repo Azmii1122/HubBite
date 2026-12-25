@@ -4,10 +4,15 @@ namespace App\Http\Controllers\Api\Store;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\StoreResource;
+use App\Http\Resources\UserResource;
+use App\Models\User;
+use App\Services\Profile\ProfileService;
 use App\Services\Store\StoreService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class StoreController extends Controller
 {
@@ -15,6 +20,7 @@ class StoreController extends Controller
 
     public function __construct(
         private readonly StoreService $storeService,
+        private readonly ProfileService $profileService,
     ) {}
 
     /**
@@ -28,6 +34,20 @@ class StoreController extends Controller
             StoreResource::make($store)->resolve(),
             'Data toko berhasil diambil.',
         );
+    }
+
+    /**
+     * Show combined seller settings (owner account + store operational info).
+     */
+    public function settings(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $store = $this->storeService->requireStoreForUser($user);
+
+        return $this->successResponse([
+            'account' => UserResource::make($user)->resolve(),
+            'store' => StoreResource::make($store)->resolve(),
+        ], 'Pengaturan toko berhasil diambil.');
     }
 
     /**
@@ -91,7 +111,52 @@ class StoreController extends Controller
     }
 
     /**
-     * Update store profile settings.
+     * Tab 1: Update store owner identity & store contact.
+     */
+    public function updateAccount(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $store = $this->storeService->requireStoreForUser($user);
+
+        $validated = $request->validate([
+            'username' => ['required_without:name', 'string', 'max:255'],
+            'name' => ['required_without:username', 'string', 'max:255'],
+            'email' => [
+                'required',
+                'string',
+                'lowercase',
+                'email',
+                'max:255',
+                Rule::unique(User::class)->ignore($user->user_id, 'user_id'),
+            ],
+            'contact' => ['required', 'string', 'max:50'],
+        ]);
+
+        $result = $this->storeService->updateOwnerAccount($user, $store, $validated);
+
+        return $this->successResponse([
+            'account' => UserResource::make($result['user'])->resolve(),
+            'store' => StoreResource::make($result['store'])->resolve(),
+        ], 'Identitas pemilik dan kontak toko berhasil diperbarui.');
+    }
+
+    /**
+     * Tab 1: Update store owner password.
+     */
+    public function updatePassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', 'string', 'confirmed', Password::defaults()],
+        ]);
+
+        $this->profileService->updatePassword($request->user(), $validated['password']);
+
+        return $this->successResponse(null, 'Kata sandi akun toko berhasil diperbarui.');
+    }
+
+    /**
+     * Tab 2: Update store operational settings (store name, description, address, hours, banner).
      */
     public function updateSettings(Request $request): JsonResponse
     {
@@ -101,16 +166,22 @@ class StoreController extends Controller
             'store_name' => ['required', 'string', 'max:255'],
             'address' => ['required', 'string'],
             'description' => ['nullable', 'string'],
-            'contact' => ['required', 'string', 'max:50'],
+            'contact' => ['nullable', 'string', 'max:50'],
             'opening_time' => ['required', 'string', 'max:10'],
             'closing_time' => ['required', 'string', 'max:10'],
+            'banner_image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:4096'],
+            'banner_image_url' => ['nullable', 'url', 'max:1000'],
         ]);
 
-        $updatedStore = $this->storeService->updateSettings($store, $validated);
+        $updatedStore = $this->storeService->updateSettings(
+            $store,
+            $validated,
+            $request->file('banner_image'),
+        );
 
         return $this->successResponse(
             StoreResource::make($updatedStore)->resolve(),
-            'Informasi toko berhasil disimpan dan diperbarui.',
+            'Pengaturan operasional toko berhasil disimpan dan diperbarui.',
         );
     }
 }

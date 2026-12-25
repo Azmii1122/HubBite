@@ -10,6 +10,8 @@ use App\Http\Controllers\Api\Order\AdminOrderController;
 use App\Http\Controllers\Api\Order\CustomerOrderController;
 use App\Http\Controllers\Api\Order\SellerOrderController;
 use App\Http\Controllers\Api\Profile\ProfileController;
+use App\Http\Controllers\Api\Review\CustomerReviewController;
+use App\Http\Controllers\Api\Review\SellerReviewController;
 use App\Http\Controllers\Api\Store\StoreController;
 use App\Http\Controllers\Api\User\UserController;
 use Illuminate\Support\Facades\Route;
@@ -54,6 +56,12 @@ Route::middleware(['auth:sanctum', 'role:buyer'])->prefix('customer')->name('api
     // Customer Orders
     Route::get('/orders', [CustomerOrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [CustomerOrderController::class, 'show'])->name('orders.show');
+
+    // Customer Reviews & Ratings
+    Route::get('/reviews', [CustomerReviewController::class, 'index'])->name('reviews.index');
+    Route::post('/orders/{order}/review', [CustomerReviewController::class, 'store'])->name('orders.review.store');
+    Route::put('/reviews/{review}', [CustomerReviewController::class, 'update'])->name('reviews.update');
+    Route::delete('/reviews/{review}', [CustomerReviewController::class, 'destroy'])->name('reviews.destroy');
 });
 
 /*
@@ -70,6 +78,9 @@ Route::middleware(['auth:sanctum', 'role:merchant'])->prefix('seller')->name('ap
     Route::patch('/store/status', [StoreController::class, 'updateStatus'])->name('store.status');
     Route::patch('/store/crowd', [StoreController::class, 'updateCrowd'])->name('store.crowd');
     Route::patch('/store/go-live', [StoreController::class, 'goLive'])->name('store.go-live');
+    Route::get('/settings', [StoreController::class, 'settings'])->name('settings.show');
+    Route::put('/settings/account', [StoreController::class, 'updateAccount'])->name('settings.account');
+    Route::put('/settings/password', [StoreController::class, 'updatePassword'])->name('settings.password');
     Route::put('/settings', [StoreController::class, 'updateSettings'])->name('settings.update');
 
     // Menu Management
@@ -91,6 +102,9 @@ Route::middleware(['auth:sanctum', 'role:merchant'])->prefix('seller')->name('ap
     Route::get('/analytics/kitchen', [SellerAnalyticsController::class, 'kitchen'])->name('analytics.kitchen');
     Route::get('/analytics/optimization', [SellerAnalyticsController::class, 'optimization'])->name('analytics.optimization');
     Route::get('/analytics/export', [SellerAnalyticsController::class, 'export'])->name('analytics.export');
+
+    // Reviews & Ratings
+    Route::get('/reviews', [SellerReviewController::class, 'index'])->name('reviews.index');
 });
 
 /*

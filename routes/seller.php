@@ -5,6 +5,7 @@ use App\Http\Controllers\Seller\DashboardController;
 use App\Http\Controllers\Seller\HelpController;
 use App\Http\Controllers\Seller\MenuController;
 use App\Http\Controllers\Seller\OrderController;
+use App\Http\Controllers\Seller\ReviewController;
 use App\Http\Controllers\Seller\SettingsController;
 use App\Http\Controllers\Seller\StoreController;
 use Illuminate\Support\Facades\Route;
@@ -29,7 +30,11 @@ Route::middleware(['auth', 'role:merchant'])->prefix('seller')->name('seller.')-
     Route::get('/analytics/optimization', [AnalyticsController::class, 'optimization'])->name('analytics.optimization');
     Route::get('/analytics/export', [AnalyticsController::class, 'export'])->name('analytics.export');
 
+    Route::get('/reviews', [ReviewController::class, 'index'])->name('reviews.index');
+
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
+    Route::put('/settings/account', [SettingsController::class, 'updateAccount'])->name('settings.account');
+    Route::put('/settings/password', [SettingsController::class, 'updatePassword'])->name('settings.password');
     Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');
 
     Route::get('/help', [HelpController::class, 'index'])->name('help');

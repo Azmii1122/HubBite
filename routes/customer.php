@@ -4,6 +4,7 @@ use App\Http\Controllers\Customer\CheckoutController;
 use App\Http\Controllers\Customer\DashboardController;
 use App\Http\Controllers\Customer\MerchantController;
 use App\Http\Controllers\Customer\OrderController;
+use App\Http\Controllers\Customer\ReviewController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'role:buyer'])->prefix('customer')->name('customer.')->group(function (): void {
@@ -16,4 +17,8 @@ Route::middleware(['auth', 'role:buyer'])->prefix('customer')->name('customer.')
     Route::get('/checkout/success/{order_code}', [CheckoutController::class, 'success'])->name('checkout.success');
 
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+
+    Route::post('/orders/{order}/review', [ReviewController::class, 'store'])->name('orders.review.store');
+    Route::put('/reviews/{review}', [ReviewController::class, 'update'])->name('reviews.update');
+    Route::delete('/reviews/{review}', [ReviewController::class, 'destroy'])->name('reviews.destroy');
 });
