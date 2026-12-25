@@ -7,64 +7,33 @@ use App\Http\Requests\Seller\StoreMenuRequest;
 use App\Http\Requests\Seller\UpdateMenuRequest;
 use App\Models\Category;
 use App\Models\Menu;
+use App\Services\Menu\MenuService;
+use App\Services\Store\StoreService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class MenuController extends Controller
 {
+    public function __construct(
+        private readonly StoreService $storeService,
+        private readonly MenuService $menuService,
+    ) {}
+
     /**
      * Display a listing of menus with filter and search.
      */
     public function index(Request $request): View
     {
-        $store = $request->user()->store;
-        if (! $store) {
-            abort(404, 'Store tidak ditemukan.');
-        }
+        $store = $this->storeService->requireStoreForUser($request->user());
+        $data = $this->menuService->listForStore(
+            $store,
+            (string) $request->query('search', ''),
+            (string) $request->query('category', 'semua'),
+        );
 
-        $categories = Category::all();
-
-        $query = Menu::with('category')
-            ->where('store_id', $store->id);
-
-        if ($search = $request->query('search')) {
-            $query->where('name', 'like', "%{$search}%");
-        }
-
-        if ($categorySlug = $request->query('category')) {
-            if ($categorySlug !== 'semua') {
-                $query->whereHas('category', function ($q) use ($categorySlug): void {
-                    $q->where('slug', $categorySlug);
-                });
-            }
-        }
-
-        $menus = $query->latest()->get();
-
-        $selectedCategory = $request->query('category', 'semua');
-        $searchQuery = $request->query('search', '');
-
-        $categoryCounts = [
-            'semua' => Menu::where('store_id', $store->id)->count(),
-        ];
-        foreach ($categories as $cat) {
-            $categoryCounts[$cat->slug] = Menu::where('store_id', $store->id)
-                ->where('category_id', $cat->id)
-                ->count();
-        }
-
-        return view('seller.menus.index', compact(
-            'store',
-            'categories',
-            'menus',
-            'selectedCategory',
-            'searchQuery',
-            'categoryCounts'
-        ));
+        return view('seller.menus.index', array_merge(['store' => $store], $data));
     }
 
     /**
@@ -72,7 +41,7 @@ class MenuController extends Controller
      */
     public function create(Request $request): View
     {
-        $store = $request->user()->store;
+        $store = $this->storeService->requireStoreForUser($request->user());
         $categories = Category::all();
 
         return view('seller.menus.create', compact('store', 'categories'));
@@ -83,37 +52,12 @@ class MenuController extends Controller
      */
     public function store(StoreMenuRequest $request): RedirectResponse
     {
-        $store = $request->user()->store;
-        $validated = $request->validated();
-
-        $imagePath = null;
-        if ($request->hasFile('image')) {
-            $destinationPath = public_path('uploads/menus');
-            if (! File::exists($destinationPath)) {
-                File::makeDirectory($destinationPath, 0755, true);
-            }
-            $fileName = time().'_'.Str::slug($validated['name']).'.'.$request->file('image')->getClientOriginalExtension();
-            $request->file('image')->move($destinationPath, $fileName);
-            $imagePath = 'uploads/menus/'.$fileName;
-        } elseif (! empty($validated['image_url'])) {
-            $imagePath = $validated['image_url'];
-        }
-
-        Menu::create([
-            'store_id' => $store->id,
-            'category_id' => $validated['category_id'],
-            'name' => $validated['name'],
-            'slug' => Str::slug($validated['name']).'-'.Str::lower(Str::random(4)),
-            'description' => $validated['description'] ?? null,
-            'price' => $validated['price'],
-            'stock' => $validated['stock'],
-            'availability_status' => $validated['availability_status'],
-            'image' => $imagePath,
-        ]);
+        $store = $this->storeService->requireStoreForUser($request->user());
+        $menu = $this->menuService->create($store, $request->validated(), $request->file('image'));
 
         return redirect()
             ->route('seller.menus.index')
-            ->with('success', "Menu '{$validated['name']}' berhasil ditambahkan ke daftar menu.");
+            ->with('success', "Menu '{$menu->name}' berhasil ditambahkan ke daftar menu.");
     }
 
     /**
@@ -121,12 +65,8 @@ class MenuController extends Controller
      */
     public function edit(Request $request, Menu $menu): View
     {
-        $store = $request->user()->store;
-
-        if ($menu->store_id !== $store->id) {
-            abort(403, 'Akses tidak diizinkan.');
-        }
-
+        $store = $this->storeService->requireStoreForUser($request->user());
+        $this->menuService->ensureOwnedByStore($store, $menu);
         $categories = Category::all();
 
         return view('seller.menus.edit', compact('store', 'menu', 'categories'));
@@ -137,40 +77,12 @@ class MenuController extends Controller
      */
     public function update(UpdateMenuRequest $request, Menu $menu): RedirectResponse
     {
-        $store = $request->user()->store;
-
-        if ($menu->store_id !== $store->id) {
-            abort(403, 'Akses tidak diizinkan.');
-        }
-
-        $validated = $request->validated();
-
-        $imagePath = $menu->getRawOriginal('image');
-        if ($request->hasFile('image')) {
-            $destinationPath = public_path('uploads/menus');
-            if (! File::exists($destinationPath)) {
-                File::makeDirectory($destinationPath, 0755, true);
-            }
-            $fileName = time().'_'.Str::slug($validated['name']).'.'.$request->file('image')->getClientOriginalExtension();
-            $request->file('image')->move($destinationPath, $fileName);
-            $imagePath = 'uploads/menus/'.$fileName;
-        } elseif (! empty($validated['image_url'])) {
-            $imagePath = $validated['image_url'];
-        }
-
-        $menu->update([
-            'category_id' => $validated['category_id'],
-            'name' => $validated['name'],
-            'description' => $validated['description'] ?? null,
-            'price' => $validated['price'],
-            'stock' => $validated['stock'],
-            'availability_status' => $validated['availability_status'],
-            'image' => $imagePath,
-        ]);
+        $store = $this->storeService->requireStoreForUser($request->user());
+        $updatedMenu = $this->menuService->update($store, $menu, $request->validated(), $request->file('image'));
 
         return redirect()
             ->route('seller.menus.index')
-            ->with('success', "Menu '{$menu->name}' berhasil diperbarui.");
+            ->with('success', "Menu '{$updatedMenu->name}' berhasil diperbarui.");
     }
 
     /**
@@ -178,14 +90,8 @@ class MenuController extends Controller
      */
     public function destroy(Request $request, Menu $menu): RedirectResponse
     {
-        $store = $request->user()->store;
-
-        if ($menu->store_id !== $store->id) {
-            abort(403, 'Akses tidak diizinkan.');
-        }
-
-        $menuName = $menu->name;
-        $menu->delete();
+        $store = $this->storeService->requireStoreForUser($request->user());
+        $menuName = $this->menuService->delete($store, $menu);
 
         return redirect()
             ->route('seller.menus.index')
@@ -197,31 +103,19 @@ class MenuController extends Controller
      */
     public function toggleAvailability(Request $request, Menu $menu): JsonResponse|RedirectResponse
     {
-        $store = $request->user()->store;
-
-        if ($menu->store_id !== $store->id) {
-            abort(403, 'Akses tidak diizinkan.');
-        }
-
-        $newStatus = ! $menu->availability_status;
-        $menu->update([
-            'availability_status' => $newStatus,
-            'stock' => $newStatus ? max($menu->stock, 10) : 0,
-        ]);
-
-        $statusLabel = $newStatus ? 'Tersedia' : 'Habis';
-        $message = "Status ketersediaan menu '{$menu->name}' diubah menjadi {$statusLabel}.";
+        $store = $this->storeService->requireStoreForUser($request->user());
+        $result = $this->menuService->toggleAvailability($store, $menu);
 
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
-                'menu_id' => $menu->id,
-                'availability_status' => $menu->availability_status,
-                'stock' => $menu->stock,
-                'message' => $message,
+                'menu_id' => $result['menu']->id,
+                'availability_status' => $result['menu']->availability_status,
+                'stock' => $result['menu']->stock,
+                'message' => $result['message'],
             ]);
         }
 
-        return back()->with('success', $message);
+        return back()->with('success', $result['message']);
     }
 }

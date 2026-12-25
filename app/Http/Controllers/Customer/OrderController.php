@@ -3,18 +3,19 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
-use App\Models\Order;
-use Illuminate\Support\Facades\Auth;
+use App\Services\Order\CustomerOrderService;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class OrderController extends Controller
 {
-    public function index(): View
+    public function __construct(
+        private readonly CustomerOrderService $orderService,
+    ) {}
+
+    public function index(Request $request): View
     {
-        $orders = Order::with(['store', 'items.menu', 'buyer'])
-            ->where('user_id', Auth::user()?->user_id)
-            ->latest('created_at')
-            ->get();
+        $orders = $this->orderService->listForCustomer($request->user());
 
         return view('customer.orders.index', compact('orders'));
     }

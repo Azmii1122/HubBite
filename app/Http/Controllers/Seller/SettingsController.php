@@ -3,18 +3,23 @@
 namespace App\Http\Controllers\Seller;
 
 use App\Http\Controllers\Controller;
+use App\Services\Store\StoreService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class SettingsController extends Controller
 {
+    public function __construct(
+        private readonly StoreService $storeService,
+    ) {}
+
     /**
      * Display the store settings page.
      */
     public function index(Request $request): View
     {
-        $store = $request->user()->store;
+        $store = $this->storeService->requireStoreForUser($request->user());
 
         return view('seller.settings.index', compact('store'));
     }
@@ -24,7 +29,7 @@ class SettingsController extends Controller
      */
     public function update(Request $request): RedirectResponse
     {
-        $store = $request->user()->store;
+        $store = $this->storeService->requireStoreForUser($request->user());
 
         $validated = $request->validate([
             'store_name' => ['required', 'string', 'max:255'],
@@ -35,7 +40,7 @@ class SettingsController extends Controller
             'closing_time' => ['required', 'string', 'max:10'],
         ]);
 
-        $store->update($validated);
+        $this->storeService->updateSettings($store, $validated);
 
         return redirect()
             ->route('seller.settings.index')

@@ -18,6 +18,10 @@ class RoleMiddleware
         $user = $request->user();
 
         if (! $user) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                abort(401, 'Autentikasi diperlukan.');
+            }
+
             return redirect()->route('login');
         }
 

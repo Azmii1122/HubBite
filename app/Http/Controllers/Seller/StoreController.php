@@ -3,39 +3,39 @@
 namespace App\Http\Controllers\Seller;
 
 use App\Http\Controllers\Controller;
+use App\Services\Store\StoreService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class StoreController extends Controller
 {
+    public function __construct(
+        private readonly StoreService $storeService,
+    ) {}
+
     /**
      * Update store operational status (open/closed).
      */
     public function updateStatus(Request $request): JsonResponse|RedirectResponse
     {
-        $store = $request->user()->store;
+        $store = $this->storeService->requireStoreForUser($request->user());
 
-        $request->validate([
+        $validated = $request->validate([
             'store_status' => ['required', 'in:open,closed'],
         ]);
 
-        $store->update([
-            'store_status' => $request->store_status,
-        ]);
-
-        $statusText = $request->store_status === 'open' ? 'Buka (Open)' : 'Tutup (Closed)';
-        $message = "Status toko berhasil diubah menjadi {$statusText}.";
+        $result = $this->storeService->updateStatus($store, $validated['store_status']);
 
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
-                'message' => $message,
-                'store_status' => $store->store_status,
+                'message' => $result['message'],
+                'store_status' => $result['store']->store_status,
             ]);
         }
 
-        return back()->with('success', $message);
+        return back()->with('success', $result['message']);
     }
 
     /**
@@ -43,33 +43,23 @@ class StoreController extends Controller
      */
     public function updateCrowd(Request $request): JsonResponse|RedirectResponse
     {
-        $store = $request->user()->store;
+        $store = $this->storeService->requireStoreForUser($request->user());
 
-        $request->validate([
+        $validated = $request->validate([
             'crowd_status' => ['required', 'in:low,medium,high'],
         ]);
 
-        $store->update([
-            'crowd_status' => $request->crowd_status,
-        ]);
-
-        $crowdLabel = match ($request->crowd_status) {
-            'low' => 'Low (Sepi)',
-            'medium' => 'Medium (Sedang)',
-            'high' => 'High (Ramai)',
-            default => $request->crowd_status,
-        };
-        $message = "Status keramaian toko berhasil diperbarui ke {$crowdLabel}.";
+        $result = $this->storeService->updateCrowd($store, $validated['crowd_status']);
 
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
-                'message' => $message,
-                'crowd_status' => $store->crowd_status,
+                'message' => $result['message'],
+                'crowd_status' => $result['store']->crowd_status,
             ]);
         }
 
-        return back()->with('success', $message);
+        return back()->with('success', $result['message']);
     }
 
     /**
@@ -77,51 +67,30 @@ class StoreController extends Controller
      */
     public function goLive(Request $request): JsonResponse|RedirectResponse
     {
-        $store = $request->user()->store;
+        $store = $this->storeService->requireStoreForUser($request->user());
+        $result = $this->storeService->toggleGoLive($store);
 
-        if ($store->is_live) {
-            $store->update(['is_live' => false]);
-            $message = 'Toko sekarang dalam mode Offline (Dijeda). Pesanan baru sementara tidak diterima.';
-
-            if ($request->wantsJson()) {
-                return response()->json([
-                    'success' => true,
-                    'is_live' => false,
-                    'message' => $message,
-                ]);
-            }
-
-            return back()->with('warning', $message);
-        }
-
-        $check = $store->validateGoLiveRequirements();
-        if (! $check['can_go_live']) {
-            $reasonList = implode(' ', $check['reasons']);
-            $errorMessage = "Tidak dapat Go Live: {$reasonList}";
-
+        if (! $result['success']) {
             if ($request->wantsJson()) {
                 return response()->json([
                     'success' => false,
                     'is_live' => false,
-                    'message' => $errorMessage,
-                    'reasons' => $check['reasons'],
+                    'message' => $result['message'],
+                    'reasons' => $result['reasons'],
                 ], 422);
             }
 
-            return back()->with('error', $errorMessage);
+            return back()->with('error', $result['message']);
         }
-
-        $store->update(['is_live' => true]);
-        $message = 'Toko Anda sekarang AKTIF (Go Live)! Pelanggan dapat memesan menu Anda.';
 
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
-                'is_live' => true,
-                'message' => $message,
+                'is_live' => $result['is_live'],
+                'message' => $result['message'],
             ]);
         }
 
-        return back()->with('success', $message);
+        return back()->with($result['is_live'] ? 'success' : 'warning', $result['message']);
     }
 }
