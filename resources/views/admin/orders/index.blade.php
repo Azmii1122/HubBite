@@ -92,6 +92,11 @@
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <span class="text-sm font-extrabold text-gray-900">{{ $order->formatted_total }}</span>
+                                @if($order->voucher_code && (float) $order->discount_amount > 0)
+                                    <span class="block text-[10px] font-bold text-emerald-600">
+                                        Voucher {{ $order->voucher_code }} (-Rp {{ number_format((float) $order->discount_amount, 0, ',', '.') }})
+                                    </span>
+                                @endif
                                 <span class="block text-[10px] uppercase font-bold {{ $order->payment_status === 'paid' ? 'text-emerald-600' : 'text-amber-600' }}">
                                     {{ $order->payment_method }} • {{ $order->payment_status }}
                                 </span>

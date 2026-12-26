@@ -37,6 +37,12 @@
                         <span>Status Pesanan:</span>
                         <span class="font-bold text-amber-600 uppercase">{{ $order->order_status }}</span>
                     </div>
+                    @if($order->voucher_code && (float) $order->discount_amount > 0)
+                        <div class="flex justify-between text-emerald-600 font-semibold">
+                            <span>Voucher ({{ $order->voucher_code }}):</span>
+                            <span>- Rp {{ number_format((float) $order->discount_amount, 0, ',', '.') }}</span>
+                        </div>
+                    @endif
                     <div class="flex justify-between text-gray-500 border-t border-gray-200 pt-2 font-bold text-gray-800">
                         <span>Total Bayar:</span>
                         <span class="text-brand-600">Rp {{ number_format($order->total, 0, ',', '.') }}</span>

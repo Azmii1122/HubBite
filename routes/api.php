@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\Analytics\SellerAnalyticsController;
 use App\Http\Controllers\Api\Analytics\SellerDashboardController;
 use App\Http\Controllers\Api\Auth\AuthController;
 use App\Http\Controllers\Api\Checkout\CheckoutController;
+use App\Http\Controllers\Api\Menu\AdminMenuController;
 use App\Http\Controllers\Api\Menu\MenuController;
 use App\Http\Controllers\Api\Merchant\MerchantController;
 use App\Http\Controllers\Api\Order\AdminOrderController;
@@ -12,8 +13,10 @@ use App\Http\Controllers\Api\Order\SellerOrderController;
 use App\Http\Controllers\Api\Profile\ProfileController;
 use App\Http\Controllers\Api\Review\CustomerReviewController;
 use App\Http\Controllers\Api\Review\SellerReviewController;
+use App\Http\Controllers\Api\Store\AdminStoreController;
 use App\Http\Controllers\Api\Store\StoreController;
 use App\Http\Controllers\Api\User\UserController;
+use App\Http\Controllers\Api\Voucher\AdminVoucherController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -48,7 +51,9 @@ Route::middleware(['auth:sanctum', 'role:buyer'])->prefix('customer')->name('api
     Route::get('/dashboard', [MerchantController::class, 'dashboard'])->name('dashboard');
     Route::get('/warung/{slug}', [MerchantController::class, 'show'])->name('warung.show');
 
-    // Checkout & Payment
+    // Checkout, Vouchers & Payment
+    Route::get('/vouchers', [CheckoutController::class, 'availableVouchers'])->name('vouchers.index');
+    Route::post('/checkout/apply-voucher', [CheckoutController::class, 'applyVoucher'])->name('checkout.apply-voucher');
     Route::post('/checkout/process', [CheckoutController::class, 'process'])->name('checkout.process');
     Route::post('/checkout/confirm/{orderCode}', [CheckoutController::class, 'confirmPayment'])->name('checkout.confirm');
     Route::get('/checkout/success/{orderCode}', [CheckoutController::class, 'success'])->name('checkout.success');
@@ -120,10 +125,34 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->name('api.admin.'
     Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
     Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
 
+    // Seller / Store Moderation
+    Route::get('/stores', [AdminStoreController::class, 'index'])->name('stores.index');
+    Route::post('/stores', [AdminStoreController::class, 'store'])->name('stores.store');
+    Route::get('/stores/{store}', [AdminStoreController::class, 'show'])->name('stores.show');
+    Route::put('/stores/{store}', [AdminStoreController::class, 'update'])->name('stores.update');
+    Route::delete('/stores/{store}', [AdminStoreController::class, 'destroy'])->name('stores.destroy');
+
+    // Menu Moderation (All Stores)
+    Route::get('/menus', [AdminMenuController::class, 'index'])->name('menus.index');
+    Route::post('/menus', [AdminMenuController::class, 'store'])->name('menus.store');
+    Route::get('/menus/{menu}', [AdminMenuController::class, 'show'])->name('menus.show');
+    Route::put('/menus/{menu}', [AdminMenuController::class, 'update'])->name('menus.update');
+    Route::patch('/menus/{menu}/toggle', [AdminMenuController::class, 'toggleAvailability'])->name('menus.toggle');
+    Route::delete('/menus/{menu}', [AdminMenuController::class, 'destroy'])->name('menus.destroy');
+
     // Order Management
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
     Route::post('/orders', [AdminOrderController::class, 'store'])->name('orders.store');
     Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
     Route::put('/orders/{order}', [AdminOrderController::class, 'update'])->name('orders.update');
     Route::delete('/orders/{order}', [AdminOrderController::class, 'destroy'])->name('orders.destroy');
+
+    // Voucher Management
+    Route::post('/vouchers/generate-code', [AdminVoucherController::class, 'generateCode'])->name('vouchers.generate-code');
+    Route::get('/vouchers', [AdminVoucherController::class, 'index'])->name('vouchers.index');
+    Route::post('/vouchers', [AdminVoucherController::class, 'store'])->name('vouchers.store');
+    Route::get('/vouchers/{voucher}', [AdminVoucherController::class, 'show'])->name('vouchers.show');
+    Route::put('/vouchers/{voucher}', [AdminVoucherController::class, 'update'])->name('vouchers.update');
+    Route::patch('/vouchers/{voucher}/toggle', [AdminVoucherController::class, 'toggle'])->name('vouchers.toggle');
+    Route::delete('/vouchers/{voucher}', [AdminVoucherController::class, 'destroy'])->name('vouchers.destroy');
 });

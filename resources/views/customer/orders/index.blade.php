@@ -75,6 +75,12 @@
                                 <span>Ongkir ({{ $ord->delivery_type }})</span>
                                 <span>Rp {{ number_format($ord->delivery_fee, 0, ',', '.') }}</span>
                             </div>
+                            @if($ord->voucher_code && (float) $ord->discount_amount > 0)
+                                <div class="flex items-center justify-between text-xs text-emerald-600 font-semibold">
+                                    <span>Diskon Voucher ({{ $ord->voucher_code }})</span>
+                                    <span>- Rp {{ number_format((float) $ord->discount_amount, 0, ',', '.') }}</span>
+                                </div>
+                            @endif
                         </div>
 
                         <div class="pt-4 border-t border-gray-100 flex items-center justify-between">

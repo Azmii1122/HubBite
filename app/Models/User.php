@@ -120,4 +120,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(Review::class, 'user_id', 'user_id');
     }
+
+    public function vouchers(): HasMany
+    {
+        return $this->hasMany(Voucher::class, 'created_by', 'user_id');
+    }
 }

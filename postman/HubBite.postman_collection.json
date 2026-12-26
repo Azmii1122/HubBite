@@ -22,7 +22,9 @@
     { "key": "order_id", "value": "1" },
     { "key": "menu_id", "value": "1" },
     { "key": "user_id", "value": "1" },
-    { "key": "review_id", "value": "1" }
+    { "key": "store_id", "value": "1" },
+    { "key": "review_id", "value": "1" },
+    { "key": "voucher_id", "value": "1" }
   ],
   "item": [
     {
@@ -179,6 +181,29 @@
           }
         },
         {
+          "name": "List Active Vouchers",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/customer/vouchers"
+          }
+        },
+        {
+          "name": "Apply / Preview Voucher",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"voucher_code\": \"HB-MAHASISWA5K\",\n  \"subtotal\": 36000\n}"
+            },
+            "url": "{{base_url}}/api/customer/checkout/apply-voucher"
+          }
+        },
+        {
           "name": "Checkout Process",
           "event": [
             {
@@ -203,7 +228,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"customer_name\": \"Andi Mahasiswa\",\n  \"delivery_address\": \"Asrama Putra Gedung 2\",\n  \"delivery_type\": \"reguler\",\n  \"delivery_fee\": 3000,\n  \"notes\": \"Tidak pedas\",\n  \"payment_method\": \"tunai\",\n  \"items\": [\n    {\n      \"menu_id\": 1,\n      \"quantity\": 2,\n      \"notes\": \"Tambah kerupuk\"\n    }\n  ],\n  \"subtotal\": 36000,\n  \"total\": 39000\n}"
+              "raw": "{\n  \"customer_name\": \"Andi Mahasiswa\",\n  \"delivery_address\": \"Asrama Putra Gedung 2\",\n  \"delivery_type\": \"reguler\",\n  \"delivery_fee\": 3000,\n  \"notes\": \"Tidak pedas\",\n  \"payment_method\": \"tunai\",\n  \"voucher_code\": \"HB-MAHASISWA5K\",\n  \"items\": [\n    {\n      \"menu_id\": 1,\n      \"quantity\": 2,\n      \"notes\": \"Tambah kerupuk\"\n    }\n  ],\n  \"subtotal\": 36000,\n  \"total\": 34000\n}"
             },
             "url": "{{base_url}}/api/customer/checkout/process"
           }
@@ -639,6 +664,150 @@
           }
         },
         {
+          "name": "List Stores (Moderasi Seller)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/stores?search=&status=semua"
+          }
+        },
+        {
+          "name": "Create Store Manual",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data && res.data.id) {",
+                  "    pm.collectionVariables.set('store_id', String(res.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store_name\": \"Warung Baru Admin\",\n  \"campus_hub\": \"Campus Hub - Selatan\",\n  \"category\": \"Aneka Masakan\",\n  \"address\": \"Kantin Gedung C\",\n  \"contact\": \"081234567890\",\n  \"opening_time\": \"08:00\",\n  \"closing_time\": \"21:00\",\n  \"store_status\": \"open\",\n  \"crowd_status\": \"low\",\n  \"is_live\": true,\n  \"is_verified\": true\n}"
+            },
+            "url": "{{base_url}}/api/admin/stores"
+          }
+        },
+        {
+          "name": "Show Store Detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/stores/{{store_id}}"
+          }
+        },
+        {
+          "name": "Update Store",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store_name\": \"Warung Baru Updated\",\n  \"campus_hub\": \"Campus Hub - Central\",\n  \"category\": \"Paket Hemat\",\n  \"opening_time\": \"09:00\",\n  \"closing_time\": \"22:00\",\n  \"store_status\": \"open\",\n  \"crowd_status\": \"medium\",\n  \"is_live\": true,\n  \"is_verified\": true\n}"
+            },
+            "url": "{{base_url}}/api/admin/stores/{{store_id}}"
+          }
+        },
+        {
+          "name": "Delete Store",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/stores/{{store_id}}"
+          }
+        },
+        {
+          "name": "List All Menus (Moderasi Menu)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/menus?search=&category=semua&availability=semua"
+          }
+        },
+        {
+          "name": "Create Menu (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data && res.data.id) {",
+                  "    pm.collectionVariables.set('menu_id', String(res.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store_id\": 1,\n  \"category_id\": 1,\n  \"name\": \"Ayam Bakar Madu Admin\",\n  \"description\": \"Menu yang ditambahkan lewat moderasi admin.\",\n  \"price\": 23000,\n  \"stock\": 30,\n  \"availability_status\": true\n}"
+            },
+            "url": "{{base_url}}/api/admin/menus"
+          }
+        },
+        {
+          "name": "Show Menu Detail (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/menus/{{menu_id}}"
+          }
+        },
+        {
+          "name": "Update Menu (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store_id\": 1,\n  \"category_id\": 1,\n  \"name\": \"Ayam Bakar Madu Spesial\",\n  \"price\": 25000,\n  \"stock\": 40,\n  \"availability_status\": true\n}"
+            },
+            "url": "{{base_url}}/api/admin/menus/{{menu_id}}"
+          }
+        },
+        {
+          "name": "Toggle Menu Availability (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/menus/{{menu_id}}/toggle"
+          }
+        },
+        {
+          "name": "Delete Menu (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/menus/{{menu_id}}"
+          }
+        },
+        {
           "name": "List Orders",
           "request": {
             "method": "GET",
@@ -704,6 +873,97 @@
             "method": "DELETE",
             "header": [{ "key": "Accept", "value": "application/json" }],
             "url": "{{base_url}}/api/admin/orders/{{order_id}}"
+          }
+        },
+        {
+          "name": "Generate Voucher Code",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prefix\": \"HB\",\n  \"length\": 8\n}"
+            },
+            "url": "{{base_url}}/api/admin/vouchers/generate-code"
+          }
+        },
+        {
+          "name": "List Vouchers (Filter Aktif / Tidak Aktif)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/vouchers?search=&status=semua"
+          }
+        },
+        {
+          "name": "Create Voucher",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data && res.data.id) {",
+                  "    pm.collectionVariables.set('voucher_id', String(res.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"\",\n  \"name\": \"Diskon Mahasiswa Hemat 20%\",\n  \"description\": \"Berlaku untuk seluruh gerai HubBite.\",\n  \"discount_type\": \"percentage\",\n  \"discount_value\": 20,\n  \"min_order_amount\": 15000,\n  \"max_discount\": 10000,\n  \"usage_limit\": 100,\n  \"is_active\": true\n}"
+            },
+            "url": "{{base_url}}/api/admin/vouchers"
+          }
+        },
+        {
+          "name": "Show Voucher Detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/vouchers/{{voucher_id}}"
+          }
+        },
+        {
+          "name": "Update Voucher",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"HB-HEMAT25\",\n  \"name\": \"Diskon Mahasiswa 25%\",\n  \"discount_type\": \"percentage\",\n  \"discount_value\": 25,\n  \"min_order_amount\": 20000,\n  \"max_discount\": 12000,\n  \"usage_limit\": 50,\n  \"is_active\": true\n}"
+            },
+            "url": "{{base_url}}/api/admin/vouchers/{{voucher_id}}"
+          }
+        },
+        {
+          "name": "Toggle Voucher Active Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/vouchers/{{voucher_id}}/toggle"
+          }
+        },
+        {
+          "name": "Delete Voucher",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/vouchers/{{voucher_id}}"
           }
         }
       ]

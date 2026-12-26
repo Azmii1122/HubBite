@@ -122,6 +122,8 @@ Table orders [headercolor: #D97706] {
   order_number varchar(255)
   user_id bigint [note: 'Buyer user_id']
   store_id bigint [not null]
+  voucher_id bigint [note: 'Applied voucher id']
+  voucher_code varchar(50) [note: 'Snapshot of voucher code at checkout']
   customer_name varchar(255) [not null, default: 'Pelanggan HubBite']
   delivery_address text
   customer_location varchar(255)
@@ -134,6 +136,7 @@ Table orders [headercolor: #D97706] {
   payment_status varchar(255) [not null, default: 'pending', note: 'pending | paid | failed']
   order_status varchar(255) [not null, default: 'new', note: 'new | cooking | ready | completed | declined | cancelled']
   subtotal decimal(12,2) [not null]
+  discount_amount decimal(12,2) [not null, default: 0]
   total decimal(12,2) [not null]
   qris_code text
   is_priority boolean [not null, default: false]
@@ -178,6 +181,48 @@ Table payments [headercolor: #D97706] {
   Note: 'Modeled as HasOne on Order::payment(), though order_id has no unique constraint at DB level.'
 }
 
+Table reviews [headercolor: #D97706] {
+  id bigint [pk, increment]
+  order_id bigint [not null, unique]
+  user_id bigint [not null, note: 'Reviewer (buyer) user_id']
+  store_id bigint [not null]
+  rating tinyint [not null, note: '1 to 5']
+  comment text
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (store_id, rating)
+  }
+}
+
+// =============================================================================
+// Promotions & Vouchers
+// =============================================================================
+
+Table vouchers [headercolor: #7C3AED] {
+  id bigint [pk, increment]
+  code varchar(50) [not null, unique]
+  name varchar(150) [not null]
+  description text
+  discount_type varchar(20) [not null, default: 'fixed', note: 'fixed | percentage']
+  discount_value decimal(12,2) [not null]
+  min_order_amount decimal(12,2) [not null, default: 0]
+  max_discount decimal(12,2)
+  usage_limit int [note: 'Null means unlimited redemptions']
+  used_count int [not null, default: 0]
+  starts_at timestamp
+  expires_at timestamp
+  is_active boolean [not null, default: true]
+  created_by bigint [note: 'Admin user_id who created the voucher']
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (is_active, expires_at)
+  }
+}
+
 // =============================================================================
 // Table Groups
 // =============================================================================
@@ -198,6 +243,11 @@ TableGroup orders_checkout [color: #D97706] {
   orders
   order_items
   payments
+  reviews
+}
+
+TableGroup promotions [color: #7C3AED] {
+  vouchers
 }
 
 // =============================================================================
@@ -216,8 +266,15 @@ Ref: cart_items.menu_id > menus.id [delete: cascade]
 
 Ref: orders.user_id > users.user_id [delete: set null]
 Ref: orders.store_id > stores.id [delete: cascade]
+Ref: orders.voucher_id > vouchers.id [delete: set null]
 
 Ref: order_items.order_id > orders.id [delete: cascade]
 Ref: order_items.menu_id > menus.id [delete: set null]
 
 Ref: payments.order_id > orders.id [delete: cascade]
+
+Ref: reviews.order_id - orders.id [delete: cascade]
+Ref: reviews.user_id > users.user_id [delete: cascade]
+Ref: reviews.store_id > stores.id [delete: cascade]
+
+Ref: vouchers.created_by > users.user_id [delete: set null]

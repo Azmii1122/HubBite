@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\Store;
 use App\Models\StoreVisit;
 use App\Models\User;
+use App\Models\Voucher;
 use Illuminate\Database\Seeder;
 
 class HubBiteSeeder extends Seeder
@@ -348,6 +349,58 @@ class HubBiteSeeder extends Seeder
                     'converted' => $idx < 2,
                 ]);
             }
+        }
+
+        // 6. Sample Vouchers (Active & Inactive)
+        if (Voucher::count() === 0) {
+            $adminUser = User::where('role', User::ROLE_ADMIN)->first();
+
+            Voucher::create([
+                'code' => 'HB-MAHASISWA5K',
+                'name' => 'Potongan Hemat Mahasiswa Rp 5.000',
+                'description' => 'Potongan langsung Rp 5.000 untuk minimal belanja Rp 15.000.',
+                'discount_type' => Voucher::TYPE_FIXED,
+                'discount_value' => 5000,
+                'min_order_amount' => 15000,
+                'usage_limit' => 100,
+                'used_count' => 12,
+                'starts_at' => now()->subDay(),
+                'expires_at' => now()->addDays(30),
+                'is_active' => true,
+                'created_by' => $adminUser?->user_id,
+            ]);
+
+            Voucher::create([
+                'code' => 'HB-JUMAT20',
+                'name' => 'Promo Jumat Berkah 20%',
+                'description' => 'Diskon 20% hingga Rp 10.000 untuk semua menu pilihan.',
+                'discount_type' => Voucher::TYPE_PERCENTAGE,
+                'discount_value' => 20,
+                'min_order_amount' => 20000,
+                'max_discount' => 10000,
+                'usage_limit' => 50,
+                'used_count' => 8,
+                'starts_at' => now()->subDay(),
+                'expires_at' => now()->addDays(14),
+                'is_active' => true,
+                'created_by' => $adminUser?->user_id,
+            ]);
+
+            Voucher::create([
+                'code' => 'HB-NONAKTIF10',
+                'name' => 'Promo Akhir Semester (Nonaktif)',
+                'description' => 'Voucher contoh yang sedang dinonaktifkan oleh admin.',
+                'discount_type' => Voucher::TYPE_PERCENTAGE,
+                'discount_value' => 10,
+                'min_order_amount' => 10000,
+                'max_discount' => 5000,
+                'usage_limit' => 30,
+                'used_count' => 0,
+                'starts_at' => now()->subDays(5),
+                'expires_at' => now()->addDays(10),
+                'is_active' => false,
+                'created_by' => $adminUser?->user_id,
+            ]);
         }
     }
 }

@@ -34,6 +34,8 @@ class Order extends Model
         'order_number',
         'user_id',
         'store_id',
+        'voucher_id',
+        'voucher_code',
         'customer_name',
         'delivery_address',
         'customer_location',
@@ -47,6 +49,7 @@ class Order extends Model
         'payment_status',
         'order_status',
         'subtotal',
+        'discount_amount',
         'total',
         'qris_code',
         'is_priority',
@@ -66,6 +69,7 @@ class Order extends Model
         return [
             'delivery_fee' => 'decimal:2',
             'subtotal' => 'decimal:2',
+            'discount_amount' => 'decimal:2',
             'total' => 'decimal:2',
             'is_priority' => 'boolean',
             'preparation_time_minutes' => 'integer',
@@ -89,6 +93,11 @@ class Order extends Model
     public function merchant(): BelongsTo
     {
         return $this->belongsTo(Merchant::class, 'store_id', 'id');
+    }
+
+    public function voucher(): BelongsTo
+    {
+        return $this->belongsTo(Voucher::class, 'voucher_id', 'id');
     }
 
     public function items(): HasMany

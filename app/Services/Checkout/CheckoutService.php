@@ -8,12 +8,17 @@ use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\Voucher\VoucherService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class CheckoutService
 {
+    public function __construct(
+        private readonly VoucherService $voucherService,
+    ) {}
+
     /**
      * Process a customer checkout and create order, items, and payment atomically.
      *
@@ -62,8 +67,22 @@ class CheckoutService
                 ];
             }
 
+            $appliedVoucher = null;
+            $discountAmount = 0.0;
+
+            if (! empty($validated['voucher_code'])) {
+                $voucherResult = $this->voucherService->validateForCheckout(
+                    (string) $validated['voucher_code'],
+                    $computedSubtotal,
+                    lockForUpdate: true,
+                );
+
+                $appliedVoucher = $voucherResult['voucher'];
+                $discountAmount = $voucherResult['discount_amount'];
+            }
+
             $deliveryFee = (float) $validated['delivery_fee'];
-            $grandTotal = $computedSubtotal + $deliveryFee;
+            $grandTotal = max(0.0, round($computedSubtotal - $discountAmount + $deliveryFee, 2));
             $isPaidImmediately = in_array($validated['payment_method'], ['qris', 'transfer', 'hubpay'], true);
 
             $order = Order::create([
@@ -71,6 +90,8 @@ class CheckoutService
                 'order_number' => $orderNumber,
                 'user_id' => $user->user_id,
                 'store_id' => $storeId,
+                'voucher_id' => $appliedVoucher?->id,
+                'voucher_code' => $appliedVoucher?->code,
                 'customer_name' => $validated['customer_name'],
                 'delivery_address' => $validated['delivery_address'],
                 'customer_location' => $validated['delivery_address'],
@@ -82,6 +103,7 @@ class CheckoutService
                 'payment_status' => $isPaidImmediately ? 'paid' : 'pending',
                 'order_status' => Order::STATUS_NEW,
                 'subtotal' => $computedSubtotal,
+                'discount_amount' => $discountAmount,
                 'total' => $grandTotal,
                 'qris_code' => $validated['payment_method'] === 'qris' ? 'HUBBITE-QRIS-'.$orderCode : null,
                 'received_at' => now(),
@@ -101,7 +123,11 @@ class CheckoutService
                 'paid_at' => $isPaidImmediately ? now() : null,
             ]);
 
-            return $order->load(['store', 'items.menu', 'payment']);
+            if ($appliedVoucher !== null) {
+                $appliedVoucher->increment('used_count');
+            }
+
+            return $order->load(['store', 'items.menu', 'payment', 'voucher']);
         });
     }
 

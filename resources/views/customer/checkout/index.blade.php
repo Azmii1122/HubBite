@@ -70,9 +70,9 @@
 
                                 <div class="flex items-center gap-4">
                                     <div class="flex items-center border border-gray-200 rounded-xl overflow-hidden">
-                                        <button type="button" @click="updateQuantity(item.id, -1)" class="px-2.5 py-1 text-gray-500 hover:bg-gray-100 text-xs font-bold">-</button>
+                                        <button type="button" @click="changeQuantity(item.id, -1)" class="px-2.5 py-1 text-gray-500 hover:bg-gray-100 text-xs font-bold">-</button>
                                         <span class="px-3 py-1 text-xs font-bold text-gray-800" x-text="item.quantity"></span>
-                                        <button type="button" @click="updateQuantity(item.id, 1)" class="px-2.5 py-1 text-gray-500 hover:bg-gray-100 text-xs font-bold">+</button>
+                                        <button type="button" @click="changeQuantity(item.id, 1)" class="px-2.5 py-1 text-gray-500 hover:bg-gray-100 text-xs font-bold">+</button>
                                     </div>
                                     <span class="font-bold text-gray-900 text-sm min-w-[80px] text-right" x-text="formatRupiah(item.price * item.quantity)"></span>
                                 </div>
@@ -133,7 +133,94 @@
                     </div>
                 </div>
 
-                <!-- 3. METODE PEMBAYARAN -->
+                <!-- 3. KODE VOUCHER & PROMO -->
+                <div class="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-xl bg-orange-50 text-brand-500 flex items-center justify-center text-sm">
+                                <i class="fa-solid fa-ticket"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-gray-900 text-base">Voucher Promo</h3>
+                                <p class="text-[11px] text-gray-400">Masukkan kode voucher atau pilih promo aktif yang tersedia</p>
+                            </div>
+                        </div>
+                        <span x-show="appliedVoucher" x-cloak class="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-extrabold">
+                            Terpakai
+                        </span>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-2.5">
+                        <input type="text"
+                               x-model="voucherInput"
+                               @keydown.enter.prevent="applyVoucher()"
+                               :disabled="Boolean(appliedVoucher) || isApplyingVoucher"
+                               placeholder="Masukkan kode voucher (contoh: HB-HEMAT20)..."
+                               class="flex-1 rounded-2xl border border-gray-200 px-4 py-2.5 text-sm font-mono font-bold uppercase tracking-wider text-gray-900 placeholder-gray-400 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 disabled:bg-gray-50 disabled:text-gray-500">
+
+                        <template x-if="!appliedVoucher">
+                            <button type="button"
+                                    @click="applyVoucher()"
+                                    :disabled="isApplyingVoucher || voucherInput.trim() === ''"
+                                    class="px-6 py-2.5 rounded-2xl bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white text-xs font-extrabold transition shrink-0">
+                                <span x-show="!isApplyingVoucher">Pakai Voucher</span>
+                                <span x-show="isApplyingVoucher" x-cloak>Memeriksa...</span>
+                            </button>
+                        </template>
+
+                        <template x-if="appliedVoucher">
+                            <button type="button"
+                                    @click="removeVoucher()"
+                                    class="px-5 py-2.5 rounded-2xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-extrabold transition shrink-0">
+                                Lepas Voucher
+                            </button>
+                        </template>
+                    </div>
+
+                    <div x-show="voucherMessage" x-cloak
+                         class="rounded-2xl px-4 py-2.5 text-xs font-semibold border"
+                         :class="voucherError ? 'bg-red-50 border-red-200 text-red-700' : 'bg-emerald-50 border-emerald-200 text-emerald-700'">
+                        <span x-text="voucherMessage"></span>
+                    </div>
+
+                    @if(isset($availableVouchers) && $availableVouchers->isNotEmpty())
+                        <div class="pt-2 border-t border-gray-100 space-y-2.5">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Voucher Aktif Tersedia</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                @foreach($availableVouchers as $v)
+                                    <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition"
+                                         :class="appliedVoucher?.code === @js($v->code) ? 'border-emerald-400 bg-emerald-50/40' : 'border-gray-200 bg-gray-50/50 hover:border-brand-300'">
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="px-2 py-0.5 rounded-md bg-orange-100 text-brand-700 font-mono text-[11px] font-extrabold">
+                                                    {{ $v->code }}
+                                                </span>
+                                                <span class="text-xs font-extrabold text-emerald-600">{{ $v->formattedDiscount() }}</span>
+                                            </div>
+                                            <p class="text-xs font-bold text-gray-800 mt-1 truncate">{{ $v->name }}</p>
+                                            <p class="text-[11px] text-gray-400">
+                                                Min. belanja Rp {{ number_format((float) $v->min_order_amount, 0, ',', '.') }}
+                                                @if($v->discount_type === \App\Models\Voucher::TYPE_PERCENTAGE && $v->max_discount !== null)
+                                                    &bull; Maks. Rp {{ number_format((float) $v->max_discount, 0, ',', '.') }}
+                                                @endif
+                                            </p>
+                                        </div>
+
+                                        <button type="button"
+                                                @click="selectVoucher(@js($v->code))"
+                                                :disabled="isApplyingVoucher || appliedVoucher?.code === @js($v->code)"
+                                                class="px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition"
+                                                :class="appliedVoucher?.code === @js($v->code) ? 'bg-emerald-500 text-white cursor-default' : 'bg-white border border-brand-500 text-brand-600 hover:bg-brand-500 hover:text-white'">
+                                            <span x-text="appliedVoucher?.code === @js($v->code) ? 'Dipakai' : 'Pakai'"></span>
+                                        </button>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+                </div>
+
+                <!-- 4. METODE PEMBAYARAN -->
                 <div class="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
                     <h3 class="font-bold text-gray-900 text-base">Metode Pembayaran</h3>
                     <div class="space-y-2.5">
@@ -173,12 +260,16 @@
                     </div>
                 </div>
 
-                <!-- 4. RINGKASAN TRANSAKSI -->
+                <!-- 5. RINGKASAN TRANSAKSI -->
                 <div class="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-3">
                     <h3 class="font-bold text-gray-900 text-base mb-3">Cek Ringkasan Transaksi</h3>
                     <div class="flex items-center justify-between text-xs text-gray-600">
                         <span x-text="firstItemName"></span>
                         <span class="font-semibold text-gray-800" x-text="formatRupiah(totalPrice)"></span>
+                    </div>
+                    <div x-show="discountAmount > 0" x-cloak class="flex items-center justify-between text-xs text-emerald-600 font-semibold">
+                        <span>Diskon Voucher (<span class="font-mono font-bold" x-text="appliedVoucher?.code"></span>)</span>
+                        <span x-text="'- ' + formatRupiah(discountAmount)"></span>
                     </div>
                     <div class="flex items-center justify-between text-xs text-gray-600">
                         <span>Ongkos Kirim (<span x-text="deliveryType"></span>)</span>
@@ -243,6 +334,12 @@
                 deliveryAddress: 'Sukapura, Kec. Dayeuhkolot, Kabupaten Bandung',
                 orderNotes: '',
                 customerName: @json(Auth::user()->name ?? 'Pelanggan HubBite'),
+                voucherInput: '',
+                appliedVoucher: null,
+                discountAmount: 0,
+                isApplyingVoucher: false,
+                voucherMessage: '',
+                voucherError: false,
                 isSubmitting: false,
                 isQrisModalOpen: false,
                 currentOrderCode: '',
@@ -259,7 +356,81 @@
                 },
 
                 get grandTotal() {
-                    return this.totalPrice + this.deliveryFee;
+                    return Math.max(0, this.totalPrice - this.discountAmount + this.deliveryFee);
+                },
+
+                async changeQuantity(itemId, delta) {
+                    this.updateQuantity(itemId, delta);
+
+                    if (this.cart.length === 0) {
+                        this.removeVoucher();
+                        return;
+                    }
+
+                    if (this.appliedVoucher) {
+                        await this.applyVoucher(true);
+                    }
+                },
+
+                selectVoucher(code) {
+                    this.voucherInput = code;
+                    this.appliedVoucher = null;
+                    this.discountAmount = 0;
+                    this.applyVoucher();
+                },
+
+                removeVoucher() {
+                    this.appliedVoucher = null;
+                    this.discountAmount = 0;
+                    this.voucherInput = '';
+                    this.voucherMessage = '';
+                    this.voucherError = false;
+                },
+
+                async applyVoucher(silentRecalc = false) {
+                    const code = (silentRecalc && this.appliedVoucher ? this.appliedVoucher.code : this.voucherInput).trim().toUpperCase();
+                    if (!code) {
+                        return;
+                    }
+
+                    this.isApplyingVoucher = true;
+                    this.voucherError = false;
+
+                    try {
+                        const res = await fetch("{{ route('customer.checkout.apply-voucher') }}", {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json",
+                                "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                                "Accept": "application/json"
+                            },
+                            body: JSON.stringify({
+                                voucher_code: code,
+                                subtotal: this.totalPrice
+                            })
+                        });
+
+                        const data = await res.json();
+
+                        if (res.ok && data.success) {
+                            this.appliedVoucher = data.data.voucher;
+                            this.voucherInput = data.data.voucher.code;
+                            this.discountAmount = Number(data.data.discount_amount || 0);
+                            this.voucherMessage = data.message;
+                            this.voucherError = false;
+                        } else {
+                            this.appliedVoucher = null;
+                            this.discountAmount = 0;
+                            this.voucherMessage = data.message || 'Kode voucher tidak dapat digunakan.';
+                            this.voucherError = true;
+                        }
+                    } catch (e) {
+                        console.error(e);
+                        this.voucherMessage = 'Gagal memeriksa kode voucher. Coba lagi.';
+                        this.voucherError = true;
+                    } finally {
+                        this.isApplyingVoucher = false;
+                    }
                 },
 
                 async handleCheckoutSubmit() {
@@ -272,6 +443,7 @@
                         delivery_fee: this.deliveryFee,
                         notes: this.orderNotes,
                         payment_method: this.paymentMethod,
+                        voucher_code: this.appliedVoucher?.code || null,
                         items: this.cart.map(item => ({
                             id: item.menu_id || item.product_id || item.id,
                             menu_id: item.menu_id || item.product_id || item.id,
@@ -301,6 +473,9 @@
 
                         if (res.ok && data.status === 'success') {
                             this.currentOrderCode = data.order_code;
+                            if (typeof data.discount_amount !== 'undefined') {
+                                this.discountAmount = Number(data.discount_amount || 0);
+                            }
 
                             if (this.paymentMethod === 'qris') {
                                 this.isQrisModalOpen = true;

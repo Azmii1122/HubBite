@@ -11,6 +11,16 @@ class ProcessCheckoutRequest extends FormRequest
         return $this->user() !== null;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('voucher_code')) {
+            $normalized = strtoupper(trim((string) $this->input('voucher_code')));
+            $this->merge([
+                'voucher_code' => $normalized !== '' ? $normalized : null,
+            ]);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -23,6 +33,7 @@ class ProcessCheckoutRequest extends FormRequest
             'delivery_fee' => ['required', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:500'],
             'payment_method' => ['required', 'string', 'in:tunai,qris,transfer,cash,hubpay'],
+            'voucher_code' => ['nullable', 'string', 'max:50'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.id' => ['nullable', 'integer'],
             'items.*.product_id' => ['nullable', 'integer'],

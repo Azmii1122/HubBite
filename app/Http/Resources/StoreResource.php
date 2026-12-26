@@ -36,6 +36,13 @@ class StoreResource extends JsonResource
             'delivery_time' => $this->delivery_time,
             'image' => $this->image,
             'banner_image' => $this->banner_image,
+            'wallet_balance' => $this->wallet_balance !== null ? (float) $this->wallet_balance : 0.0,
+            'owner' => UserResource::make($this->whenLoaded('user')),
+            'menus_count' => $this->whenCounted('menus'),
+            'orders_count' => $this->whenCounted('orders'),
+            'reviews_count' => $this->whenCounted('reviews'),
+            'created_at' => $this->created_at?->toISOString(),
+            'updated_at' => $this->updated_at?->toISOString(),
         ];
     }
 }
