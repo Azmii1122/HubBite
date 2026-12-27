@@ -1,30 +1,41 @@
-<x-seller-layout title="Efisiensi Dapur - HubBite Seller">
-    <div class="p-6 md:p-8 space-y-6">
-        <a href="{{ route('seller.analytics.index') }}" class="text-xs font-bold text-text-secondary hover:text-hubbite">← Kembali ke Analitik</a>
-        <h1 class="text-2xl font-bold text-text-primary">Efisiensi Dapur ({{ $store->store_name }})</h1>
+<x-seller-layout>
+    <x-slot name="title">Efisiensi Dapur - HubBite Seller</x-slot>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div class="bg-white rounded-2xl border border-border p-6 shadow-sm">
-                <span class="text-xs font-bold uppercase text-text-secondary">Rata-rata Waktu Masak</span>
-                <p class="text-3xl font-extrabold text-hubbite mt-2">{{ $avgPrepTime }} Menit</p>
+    <div class="p-6 lg:p-8 space-y-6"
+         x-data="{
+            avgPrepTime: 0,
+            slowOrdersCount: 0,
+            menuEfficiency: [],
+            loading: true,
+            async init() {
+                try {
+                    const res = await HubBiteApi.get('/seller/analytics/kitchen');
+                    this.avgPrepTime = res.data.avg_prep_time || 0;
+                    this.slowOrdersCount = res.data.slow_orders_count || 0;
+                    this.menuEfficiency = res.data.menu_efficiency || [];
+                } catch (err) {
+                    Alpine.store('toast').error(err.message);
+                } finally {
+                    this.loading = false;
+                }
+            }
+         }">
+        <div class="flex items-center justify-between">
+            <div>
+                <h1 class="text-2xl font-bold text-text-primary">Kitchen Efficiency</h1>
+                <p class="text-sm text-text-secondary">Pantau waktu persiapan masak per pesanan dan menu.</p>
             </div>
-            <div class="bg-white rounded-2xl border border-border p-6 shadow-sm">
-                <span class="text-xs font-bold uppercase text-text-secondary">Order Melebihi 15 Menit</span>
-                <p class="text-3xl font-extrabold text-text-primary mt-2">{{ $slowOrdersCount }}</p>
-            </div>
+            <a href="{{ route('seller.analytics.index') }}" class="text-sm font-bold text-gray-500">← Overview</a>
         </div>
 
-        <div class="bg-white rounded-2xl border border-border p-6 shadow-sm">
-            <h3 class="font-bold mb-4">Waktu Persiapan per Menu</h3>
-            <div class="space-y-2 text-sm">
-                @forelse($menuEfficiency as $row)
-                    <div class="flex justify-between py-2 border-b border-border">
-                        <span class="font-semibold">{{ $row->menu_name }} ({{ $row->order_count }}x)</span>
-                        <span class="font-bold text-hubbite">{{ $row->avg_prep ?? '-' }} menit</span>
-                    </div>
-                @empty
-                    <p class="text-xs text-text-secondary">Belum ada data order selesai.</p>
-                @endforelse
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-border">
+                <p class="text-xs font-semibold text-text-secondary">Rata-rata Waktu Masak</p>
+                <p class="text-2xl font-extrabold text-gray-900 mt-1" x-text="`${avgPrepTime} menit`"></p>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-border">
+                <p class="text-xs font-semibold text-text-secondary">Pesanan Lambat (&gt; 20 mnt)</p>
+                <p class="text-2xl font-extrabold text-red-600 mt-1" x-text="slowOrdersCount"></p>
             </div>
         </div>
     </div>

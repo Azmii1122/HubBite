@@ -4,12 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="api-key" content="{{ config('services.hubbite.api_key') }}">
     <title>@yield('title', 'Dashboard Admin') - HubBite Admin</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <style>[x-cloak] { display: none !important; }</style>
 </head>
-<body class="bg-gray-50 text-gray-800 antialiased flex min-h-screen font-sans">
+<body class="bg-gray-50 text-gray-800 antialiased flex min-h-screen font-sans" x-data x-init="HubBiteApi.requireAuth('admin')">
 
     <!-- Sidebar Admin -->
     <aside class="w-64 bg-white border-r border-gray-200 flex flex-col justify-between fixed h-full z-30">
@@ -103,67 +105,52 @@
                     <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                     </svg>
-                    <span>Profil Akun (Breeze)</span>
+                    <span>Profil Akun</span>
                 </a>
             </nav>
         </div>
 
-        <!-- Logged-in Breeze User Footer -->
+        <!-- Logged-in Admin User Footer -->
         <div class="p-4 border-t border-gray-100 bg-gray-50/50">
             <div class="flex items-center gap-3 mb-3">
-                <div class="w-10 h-10 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center font-extrabold text-sm shrink-0">
-                    {{ strtoupper(substr(Auth::user()->username ?? 'A', 0, 2)) }}
+                <div class="w-10 h-10 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center font-extrabold text-sm shrink-0"
+                     x-text="$store.auth.initials">
                 </div>
                 <div class="min-w-0 flex-1">
-                    <p class="text-sm font-bold text-gray-900 truncate">{{ Auth::user()->username }}</p>
-                    <p class="text-xs text-gray-500 truncate">{{ Auth::user()->email }}</p>
+                    <p class="text-sm font-bold text-gray-900 truncate" x-text="$store.auth.user?.username || 'Admin'"></p>
+                    <p class="text-xs text-gray-500 truncate" x-text="$store.auth.user?.email || ''"></p>
                     <span class="inline-flex items-center gap-1 text-[10px] font-bold text-orange-600 mt-0.5 uppercase">
-                        ● Role: {{ Auth::user()->role }}
+                        ● Role: <span x-text="$store.auth.user?.role || 'admin'"></span>
                     </span>
                 </div>
             </div>
 
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit"
-                        class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-100 transition">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-                    </svg>
-                    Keluar (Logout)
-                </button>
-            </form>
+            <button type="button"
+                    @click="$store.auth.logout()"
+                    class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-100 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                </svg>
+                Keluar (Logout)
+            </button>
         </div>
     </aside>
 
     <!-- Konten Utama -->
     <main class="flex-1 ml-64 p-8">
-        @if(session('success'))
-            <div id="flash-success" class="mb-6 flex items-center justify-between gap-4 rounded-2xl bg-emerald-50 border border-emerald-200 px-5 py-3.5 text-emerald-800 shadow-sm">
-                <div class="flex items-center gap-3">
-                    <span class="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-bold shrink-0">✓</span>
-                    <p class="text-sm font-semibold">{{ session('success') }}</p>
-                </div>
-                <button type="button" onclick="document.getElementById('flash-success').remove()" class="text-emerald-600 hover:text-emerald-800 text-xs font-bold">
-                    Tutup
-                </button>
-            </div>
-        @endif
-
-        @if(session('error'))
-            <div id="flash-error" class="mb-6 flex items-center justify-between gap-4 rounded-2xl bg-red-50 border border-red-200 px-5 py-3.5 text-red-800 shadow-sm">
-                <div class="flex items-center gap-3">
-                    <span class="w-7 h-7 rounded-full bg-red-500 text-white flex items-center justify-center text-xs font-bold shrink-0">!</span>
-                    <p class="text-sm font-semibold">{{ session('error') }}</p>
-                </div>
-                <button type="button" onclick="document.getElementById('flash-error').remove()" class="text-red-600 hover:text-red-800 text-xs font-bold">
-                    Tutup
-                </button>
-            </div>
-        @endif
-
         @yield('content')
     </main>
 
+    <!-- Toast Container -->
+    <div class="fixed top-4 right-4 z-[60] space-y-2" x-data>
+        <template x-for="toast in $store.toast.items" :key="toast.id">
+            <div class="flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg min-w-[260px] max-w-sm text-sm font-semibold"
+                 :class="toast.type === 'error' ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white'">
+                <span x-text="toast.message"></span>
+            </div>
+        </template>
+    </div>
+
+    @stack('scripts')
 </body>
 </html>

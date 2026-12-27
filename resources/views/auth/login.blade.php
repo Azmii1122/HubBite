@@ -1,7 +1,43 @@
 <x-guest-layout>
     <x-slot name="title">Masuk - HubBite</x-slot>
 
-    <div class="space-y-6">
+    <div class="space-y-6"
+         x-data="{
+            email: '',
+            password: '',
+            loading: false,
+            error: '',
+            init() {
+                if (HubBiteApi.token() && HubBiteApi.user()) {
+                    HubBiteApi.redirectByRole(HubBiteApi.user());
+                }
+            },
+            async submit() {
+                this.error = '';
+                this.loading = true;
+                try {
+                    const res = await HubBiteApi.post('/auth/login', {
+                        email: this.email,
+                        password: this.password,
+                        device_name: 'web-browser'
+                    }, { skipAuthRedirect: true });
+
+                    HubBiteApi.setSession(res.data.token, res.data.user);
+                    Alpine.store('toast').success(res.message || 'Login berhasil.');
+
+                    const next = new URLSearchParams(window.location.search).get('next');
+                    if (next && next.startsWith('/') && !next.startsWith('//')) {
+                        window.location.href = next;
+                    } else {
+                        HubBiteApi.redirectByRole(res.data.user);
+                    }
+                } catch (err) {
+                    this.error = err.message;
+                } finally {
+                    this.loading = false;
+                }
+            }
+         }">
         <div class="space-y-1.5">
             <span class="inline-block bg-brand-50 text-brand-600 px-3 py-1 rounded-full text-xs font-bold">
                 Selamat Datang Kembali
@@ -10,65 +46,41 @@
                 Masuk ke HubBite
             </h2>
             <p class="text-sm text-gray-500">
-                Masuk untuk melihat detail menu, memilih warung, dan memesan makanan favoritmu.
+                Masuk via REST API untuk melihat detail menu, memilih warung, dan memesan makanan favoritmu.
             </p>
         </div>
 
-        <!-- Session Status -->
-        <x-auth-session-status class="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-700" :status="session('status')" />
+        <div x-show="error" x-cloak class="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm font-semibold text-red-700" x-text="error"></div>
 
-        <form method="POST" action="{{ route('login') }}" class="space-y-5">
-            @csrf
-
-            <!-- Email Address -->
+        <form @submit.prevent="submit()" class="space-y-5">
             <div class="space-y-1.5">
                 <label for="email" class="block text-sm font-bold text-gray-700">Email</label>
                 <input id="email"
                        type="email"
-                       name="email"
-                       value="{{ old('email') }}"
+                       x-model="email"
                        required
                        autofocus
                        autocomplete="username"
                        placeholder="nama@email.com"
                        class="block w-full rounded-xl border-gray-200 bg-gray-50/60 px-4 py-3 text-sm text-gray-900 focus:bg-white focus:border-brand-500 focus:ring-brand-500 transition">
-                <x-input-error :messages="$errors->get('email')" class="mt-1" />
             </div>
 
-            <!-- Password -->
             <div class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                    <label for="password" class="block text-sm font-bold text-gray-700">Kata Sandi</label>
-                    @if (Route::has('password.request'))
-                        <a href="{{ route('password.request') }}" class="text-xs font-bold text-brand-600 hover:text-brand-700">
-                            Lupa kata sandi?
-                        </a>
-                    @endif
-                </div>
+                <label for="password" class="block text-sm font-bold text-gray-700">Kata Sandi</label>
                 <input id="password"
                        type="password"
-                       name="password"
+                       x-model="password"
                        required
                        autocomplete="current-password"
                        placeholder="Masukkan kata sandi"
                        class="block w-full rounded-xl border-gray-200 bg-gray-50/60 px-4 py-3 text-sm text-gray-900 focus:bg-white focus:border-brand-500 focus:ring-brand-500 transition">
-                <x-input-error :messages="$errors->get('password')" class="mt-1" />
-            </div>
-
-            <!-- Remember Me -->
-            <div class="flex items-center">
-                <label for="remember_me" class="inline-flex items-center gap-2 cursor-pointer">
-                    <input id="remember_me"
-                           type="checkbox"
-                           name="remember"
-                           class="rounded border-gray-300 text-brand-500 focus:ring-brand-500">
-                    <span class="text-sm text-gray-600">Ingat saya di perangkat ini</span>
-                </label>
             </div>
 
             <button type="submit"
-                    class="w-full bg-brand-500 hover:bg-brand-600 text-white font-extrabold text-sm py-3.5 px-6 rounded-xl transition">
-                Masuk Sekarang
+                    :disabled="loading"
+                    class="w-full bg-brand-500 hover:bg-brand-600 disabled:opacity-60 text-white font-extrabold text-sm py-3.5 px-6 rounded-xl transition">
+                <span x-show="!loading">Masuk Sekarang</span>
+                <span x-show="loading" x-cloak>Memproses Login...</span>
             </button>
         </form>
 

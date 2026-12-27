@@ -1,6 +1,8 @@
 import Alpine from 'alpinejs';
+import HubBiteApi from './api';
 
 window.Alpine = Alpine;
+window.HubBiteApi = HubBiteApi;
 
 document.addEventListener('alpine:init', () => {
     Alpine.store('toast', {
@@ -23,6 +25,77 @@ document.addEventListener('alpine:init', () => {
         },
         info(message) {
             this.push(message, 'info');
+        },
+    });
+
+    Alpine.store('auth', {
+        user: HubBiteApi.user(),
+        token: HubBiteApi.token(),
+        ready: false,
+        loadingGoLive: false,
+
+        get isAuthenticated() {
+            return Boolean(this.token && this.user);
+        },
+
+        get isAdmin() {
+            return String(this.user?.role || '').toLowerCase() === 'admin';
+        },
+
+        get isMerchant() {
+            return String(this.user?.role || '').toLowerCase() === 'merchant';
+        },
+
+        get isBuyer() {
+            return String(this.user?.role || '').toLowerCase() === 'buyer';
+        },
+
+        get initials() {
+            const name = this.user?.username || 'HB';
+
+            return name.substring(0, 2).toUpperCase();
+        },
+
+        async init() {
+            window.addEventListener('hubbite:auth-changed', (event) => {
+                this.user = event.detail?.user ?? HubBiteApi.user();
+                this.token = HubBiteApi.token();
+            });
+
+            if (this.token) {
+                try {
+                    const res = await HubBiteApi.get('/auth/me', {}, { skipAuthRedirect: true });
+                    this.user = res.data;
+                    HubBiteApi.updateUser(res.data);
+                } catch {
+                    HubBiteApi.clearSession();
+                    this.user = null;
+                    this.token = null;
+                }
+            }
+
+            this.ready = true;
+        },
+
+        async toggleGoLive() {
+            this.loadingGoLive = true;
+            try {
+                const res = await HubBiteApi.patch('/seller/store/go-live');
+                if (this.user) {
+                    this.user = { ...this.user, store: res.data };
+                    HubBiteApi.updateUser(this.user);
+                }
+                Alpine.store('toast').success(res.message || 'Status Go Live diperbarui.');
+                window.dispatchEvent(new CustomEvent('hubbite:store-updated', { detail: res.data }));
+            } catch (err) {
+                Alpine.store('toast').error(err.message);
+            } finally {
+                this.loadingGoLive = false;
+            }
+        },
+
+        async logout() {
+            await HubBiteApi.logout();
         },
     });
 });
@@ -52,9 +125,14 @@ window.hubbiteCart = function () {
         },
 
         addToCart(product) {
+            if (!HubBiteApi.token()) {
+                window.location.href = '/login';
+                return;
+            }
+
             const productId = product.id;
-            const storeId = product.store_id || 1;
-            const storeName = product.store?.store_name || product.merchant_name || 'Dafka Kitchen';
+            const storeId = product.store_id || product.store?.id || 1;
+            const storeName = product.store?.store_name || product.merchant_name || 'Warung HubBite';
 
             if (this.cart.length > 0 && this.cart[0].store_id && this.cart[0].store_id !== storeId) {
                 if (!confirm('Keranjang berisi menu dari warung lain. Kosongkan keranjang dan ganti dengan menu ini?')) {
@@ -110,7 +188,7 @@ window.hubbiteCart = function () {
         },
 
         formatRupiah(value) {
-            return 'Rp ' + Number(value || 0).toLocaleString('id-ID');
+            return HubBiteApi.formatRupiah(value);
         },
     };
 };

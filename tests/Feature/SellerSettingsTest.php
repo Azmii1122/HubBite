@@ -35,6 +35,14 @@ test('seller can manage 2-tab settings (account/password and operational/banner)
         ->assertJsonPath('data.account.email', 'seller@hubbite.test')
         ->assertJsonPath('data.store.store_name', 'Warung Awal');
 
+    // Get owner account profile (Tab 1)
+    $this->getJson('/api/seller/settings/account')
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.account.email', 'seller@hubbite.test')
+        ->assertJsonPath('data.contact', '0811111111')
+        ->assertJsonPath('data.store_id', $store->id);
+
     // Tab 1: Update owner identity & contact
     $this->putJson('/api/seller/settings/account', [
         'username' => 'Pemilik Baru',
@@ -46,8 +54,8 @@ test('seller can manage 2-tab settings (account/password and operational/banner)
         ->assertJsonPath('data.account.username', 'Pemilik Baru')
         ->assertJsonPath('data.store.contact', '081299998888');
 
-    // Tab 1: Update password
-    $this->putJson('/api/seller/settings/password', [
+    // Tab 1: Update password via PATCH (and PUT remains supported)
+    $this->patchJson('/api/seller/settings/password', [
         'current_password' => 'oldpassword',
         'password' => 'newpassword123',
         'password_confirmation' => 'newpassword123',
@@ -56,6 +64,16 @@ test('seller can manage 2-tab settings (account/password and operational/banner)
         ->assertJsonPath('success', true);
 
     expect(Hash::check('newpassword123', $merchant->fresh()->password))->toBeTrue();
+
+    $this->putJson('/api/seller/settings/password', [
+        'current_password' => 'newpassword123',
+        'password' => 'newerpassword123',
+        'password_confirmation' => 'newerpassword123',
+    ])
+        ->assertOk()
+        ->assertJsonPath('success', true);
+
+    expect(Hash::check('newerpassword123', $merchant->fresh()->password))->toBeTrue();
 
     // Tab 2: Update operational & banner URL
     $bannerUrl = 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1200&q=80';

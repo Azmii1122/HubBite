@@ -152,6 +152,31 @@ class CheckoutService
     }
 
     /**
+     * Cancel a pending/new order owned by the user.
+     */
+    public function cancelPendingOrder(User $user, string $orderCode): Order
+    {
+        $order = Order::with('payment')->where('order_code', $orderCode)->firstOrFail();
+
+        if ($order->user_id !== null && $user->user_id !== $order->user_id) {
+            abort(403, 'Akses tidak diizinkan.');
+        }
+
+        if ($order->order_status !== Order::STATUS_NEW) {
+            throw ValidationException::withMessages([
+                'order_status' => ["Pesanan dengan status '{$order->order_status}' tidak dapat dibatalkan."],
+            ]);
+        }
+
+        $order->update([
+            'order_status' => Order::STATUS_CANCELLED,
+            'decline_reason' => 'Dibatalkan oleh pembeli.',
+        ]);
+
+        return $order->fresh(['store', 'items.menu', 'payment']);
+    }
+
+    /**
      * Retrieve order receipt by order code.
      */
     public function findByOrderCode(string $orderCode, ?User $user = null, bool $enforceOwnership = false): Order

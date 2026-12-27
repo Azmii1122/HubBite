@@ -1,58 +1,99 @@
 @extends('layouts.admin')
 
-@section('title', 'Edit Voucher - ' . $voucher->code)
+@section('title', 'Edit Voucher')
 
 @section('content')
-    <div class="max-w-3xl mx-auto">
-        <div class="mb-6">
-            <a href="{{ route('admin.vouchers.index') }}"
-               class="inline-flex items-center gap-2 text-xs font-bold text-gray-500 hover:text-orange-600 transition mb-3">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                </svg>
-                <span>Kembali ke Daftar Voucher</span>
-            </a>
+<div class="max-w-2xl space-y-6"
+     x-data="{
+        voucherId: @js($voucherId),
+        form: { code: '', name: '', description: '', discount_type: 'percentage', discount_value: 10, min_order_amount: 0, max_discount: '', usage_limit: '', is_active: true },
+        loading: true,
+        submitting: false,
+        async init() {
+            try {
+                const res = await HubBiteApi.get(`/admin/vouchers/${this.voucherId}`);
+                const v = res.data;
+                this.form = {
+                    code: v.code || '',
+                    name: v.name || '',
+                    description: v.description || '',
+                    discount_type: v.discount_type || 'percentage',
+                    discount_value: v.discount_value || 0,
+                    min_order_amount: v.min_order_amount || 0,
+                    max_discount: v.max_discount ?? '',
+                    usage_limit: v.usage_limit ?? '',
+                    is_active: Boolean(v.is_active),
+                };
+            } catch (err) {
+                Alpine.store('toast').error(err.message);
+            } finally {
+                this.loading = false;
+            }
+        },
+        async submit() {
+            this.submitting = true;
+            try {
+                const payload = { ...this.form };
+                if (payload.max_discount === '') payload.max_discount = null;
+                if (payload.usage_limit === '') payload.usage_limit = null;
+                const res = await HubBiteApi.put(`/admin/vouchers/${this.voucherId}`, payload);
+                Alpine.store('toast').success(res.message);
+                window.location.href = '{{ route('admin.vouchers.index') }}';
+            } catch (err) {
+                Alpine.store('toast').error(err.message);
+            } finally {
+                this.submitting = false;
+            }
+        }
+     }">
+    <div class="flex items-center justify-between">
+        <h1 class="text-2xl font-extrabold text-gray-900">Edit Voucher</h1>
+        <a href="{{ route('admin.vouchers.index') }}" class="text-sm font-bold text-gray-500">← Kembali</a>
+    </div>
 
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                    <h1 class="text-2xl font-extrabold text-gray-900 tracking-tight">
-                        Edit Voucher: {{ $voucher->code }}
-                    </h1>
-                    <p class="text-sm text-gray-500 mt-1">Perbarui kode, nilai diskon, batas pemakaian, masa berlaku, atau status aktif voucher.</p>
-                </div>
-
-                <div class="flex items-center gap-2 shrink-0">
-                    <span class="px-3 py-1 rounded-xl bg-gray-100 text-gray-600 text-xs font-bold">
-                        ID #{{ $voucher->id }}
-                    </span>
-                    <span class="px-3 py-1 rounded-xl bg-orange-50 text-orange-700 text-xs font-bold">
-                        Dipakai {{ $voucher->used_count }}x
-                    </span>
-                </div>
+    <form x-show="!loading" x-cloak @submit.prevent="submit()" class="bg-white rounded-2xl border border-gray-200 p-6 space-y-4">
+        <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Kode Voucher</label>
+            <input type="text" x-model="form.code" required class="w-full rounded-xl border-gray-200 bg-gray-50 px-4 py-2.5 text-sm uppercase">
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Nama Promo</label>
+            <input type="text" x-model="form.name" required class="w-full rounded-xl border-gray-200 bg-gray-50 px-4 py-2.5 text-sm">
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Tipe Diskon</label>
+                <select x-model="form.discount_type" class="w-full rounded-xl border-gray-200 bg-gray-50 px-4 py-2.5 text-sm">
+                    <option value="percentage">Persentase (%)</option>
+                    <option value="fixed">Nominal (Rp)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Nilai Diskon</label>
+                <input type="number" x-model="form.discount_value" min="1" required class="w-full rounded-xl border-gray-200 bg-gray-50 px-4 py-2.5 text-sm">
             </div>
         </div>
-
-        <div class="bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-sm">
-            <form method="POST" action="{{ route('admin.vouchers.update', $voucher) }}" class="space-y-6">
-                @csrf
-                @method('PUT')
-
-                @include('admin.vouchers._form', [
-                    'voucher' => $voucher,
-                    'discountTypes' => $discountTypes,
-                ])
-
-                <div class="pt-4 border-t border-gray-100 flex items-center justify-end gap-3">
-                    <a href="{{ route('admin.vouchers.index') }}"
-                       class="px-5 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-bold transition">
-                        Batal
-                    </a>
-                    <button type="submit"
-                            class="px-6 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-bold shadow-sm shadow-orange-500/20 transition">
-                        Simpan Perubahan
-                    </button>
-                </div>
-            </form>
+        <div class="grid grid-cols-3 gap-4">
+            <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Min. Order (Rp)</label>
+                <input type="number" x-model="form.min_order_amount" min="0" class="w-full rounded-xl border-gray-200 bg-gray-50 px-4 py-2.5 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Maks. Diskon</label>
+                <input type="number" x-model="form.max_discount" min="0" class="w-full rounded-xl border-gray-200 bg-gray-50 px-4 py-2.5 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Batas Kuota</label>
+                <input type="number" x-model="form.usage_limit" min="1" class="w-full rounded-xl border-gray-200 bg-gray-50 px-4 py-2.5 text-sm">
+            </div>
         </div>
-    </div>
+        <label class="inline-flex items-center gap-2 text-sm font-semibold"><input type="checkbox" x-model="form.is_active"> Aktif</label>
+        <div>
+            <button type="submit" :disabled="submitting" class="bg-orange-500 text-white px-6 py-2.5 rounded-xl text-sm font-bold">
+                <span x-show="!submitting">Perbarui Voucher</span>
+                <span x-show="submitting" x-cloak>Menyimpan...</span>
+            </button>
+        </div>
+    </form>
+</div>
 @endsection

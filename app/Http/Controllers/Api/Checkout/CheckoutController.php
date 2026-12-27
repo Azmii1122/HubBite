@@ -89,7 +89,20 @@ class CheckoutController extends Controller
     }
 
     /**
-     * Retrieve checkout success/receipt details for an order code.
+     * Cancel a new/pending customer checkout order.
+     */
+    public function cancel(Request $request, string $orderCode): JsonResponse
+    {
+        $order = $this->checkoutService->cancelPendingOrder($request->user(), $orderCode);
+
+        return $this->successResponse(
+            OrderResource::make($order)->resolve(),
+            'Pesanan berhasil dibatalkan.',
+        );
+    }
+
+    /**
+     * Retrieve order receipt for an order code.
      */
     public function success(Request $request, string $orderCode): JsonResponse
     {

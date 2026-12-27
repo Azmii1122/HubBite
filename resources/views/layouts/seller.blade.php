@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="api-key" content="{{ config('services.hubbite.api_key') }}">
     <title>{{ $title ?? 'HubBite Seller' }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -11,7 +12,7 @@
     <style>[x-cloak] { display: none !important; }</style>
 </head>
 <body class="bg-[#F8F9FC] font-sans text-text-primary min-h-screen antialiased">
-    <div class="flex min-h-screen" x-data="{ sidebarOpen: false, showLogoutModal: false }">
+    <div class="flex min-h-screen" x-data="{ sidebarOpen: false, showLogoutModal: false }" x-init="HubBiteApi.requireAuth('merchant')">
         {{-- Mobile Overlay --}}
         <div x-show="sidebarOpen" x-transition.opacity @click="sidebarOpen = false"
              class="fixed inset-0 bg-black/40 z-40 lg:hidden" x-cloak></div>
@@ -22,7 +23,7 @@
             {{-- Logo --}}
             <div class="px-5 pt-6 pb-4">
                 <h1 class="text-xl font-extrabold text-hubbite">HubBite <span class="text-text-primary">Seller</span></h1>
-                <p class="text-xs text-text-secondary mt-0.5">{{ auth()->user()->store?->campus_hub ?? 'Campus Hub - Central' }}</p>
+                <p class="text-xs text-text-secondary mt-0.5" x-text="$store.auth.user?.store?.campus_hub || 'Campus Hub - Central'"></p>
             </div>
 
             {{-- Navigation --}}
@@ -39,9 +40,7 @@
                 @endphp
 
                 @foreach ($navItems as $item)
-                    @php
-                        $isActive = request()->routeIs($item['active']);
-                    @endphp
+                    @php $isActive = request()->routeIs($item['active']); @endphp
                     <a href="{{ route($item['route']) }}"
                        class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors {{ $isActive ? 'text-hubbite bg-hubbite-light border-l-4 border-hubbite' : 'text-text-secondary hover:text-text-primary hover:bg-gray-50' }}">
                         {!! $item['icon'] !!}
@@ -54,14 +53,10 @@
             <div class="mt-auto px-4 pb-4 space-y-3">
                 <div class="flex items-center gap-3 py-3 border-t border-border">
                     <div class="w-10 h-10 rounded-full bg-hubbite-light flex items-center justify-center overflow-hidden shrink-0">
-                        @if(auth()->user()->store?->avatar)
-                            <img src="{{ auth()->user()->store->avatar }}" class="w-full h-full object-cover" alt="Avatar">
-                        @else
-                            <span class="text-hubbite font-bold text-sm">{{ strtoupper(substr(auth()->user()->name ?? 'S', 0, 2)) }}</span>
-                        @endif
+                        <span class="text-hubbite font-bold text-sm" x-text="$store.auth.initials"></span>
                     </div>
                     <div class="min-w-0">
-                        <p class="text-sm font-semibold text-text-primary truncate">{{ auth()->user()->store?->store_name ?? auth()->user()->name }}</p>
+                        <p class="text-sm font-semibold text-text-primary truncate" x-text="$store.auth.user?.store?.store_name || $store.auth.user?.username || 'Seller'"></p>
                         <div class="flex items-center gap-1">
                             <svg class="w-3 h-3 text-success" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
                             <span class="text-xs text-text-secondary">Verified Seller</span>
@@ -69,23 +64,21 @@
                     </div>
                 </div>
 
-                @php $store = auth()->user()->store; @endphp
-                <form method="POST" action="{{ route('seller.store.goLive') }}" x-data="{ loading: false }" @submit="loading = true">
-                    @csrf
-                    @method('PATCH')
-                    <button type="submit" :disabled="loading"
-                            class="w-full py-2.5 rounded-xl font-semibold text-sm transition-all {{ $store?->is_live ? 'bg-danger text-white hover:bg-red-600' : 'bg-hubbite text-white hover:bg-hubbite-dark' }}">
-                        <span x-show="!loading">{{ $store?->is_live ? '⏸ Go Offline' : '🟢 Go Live' }}</span>
-                        <span x-show="loading" x-cloak>Processing...</span>
-                    </button>
-                </form>
+                <button type="button"
+                        @click="$store.auth.toggleGoLive()"
+                        :disabled="$store.auth.loadingGoLive"
+                        :class="$store.auth.user?.store?.is_live ? 'bg-danger text-white hover:bg-red-600' : 'bg-hubbite text-white hover:bg-hubbite-dark'"
+                        class="w-full py-2.5 rounded-xl font-semibold text-sm transition-all">
+                    <span x-show="!$store.auth.loadingGoLive" x-text="$store.auth.user?.store?.is_live ? '⏸ Go Offline' : '🟢 Go Live'"></span>
+                    <span x-show="$store.auth.loadingGoLive" x-cloak>Processing...</span>
+                </button>
 
                 <a href="{{ route('seller.help') }}" class="flex items-center gap-2 text-sm text-text-secondary hover:text-text-primary transition-colors">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     Help Center
                 </a>
 
-                <button @click="showLogoutModal = true" class="flex items-center gap-2 text-sm text-danger hover:text-red-700 transition-colors w-full">
+                <button type="button" @click="showLogoutModal = true" class="flex items-center gap-2 text-sm text-danger hover:text-red-700 transition-colors w-full">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                     Logout
                 </button>
@@ -102,22 +95,6 @@
                 <div class="w-8"></div>
             </div>
 
-            @if(session('success'))
-                <div class="mx-6 mt-6 rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-semibold text-emerald-800">
-                    {{ session('success') }}
-                </div>
-            @endif
-            @if(session('error'))
-                <div class="mx-6 mt-6 rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm font-semibold text-red-800">
-                    {{ session('error') }}
-                </div>
-            @endif
-            @if(session('warning'))
-                <div class="mx-6 mt-6 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-semibold text-amber-800">
-                    {{ session('warning') }}
-                </div>
-            @endif
-
             {{ $slot }}
         </main>
 
@@ -132,11 +109,8 @@
                     <h3 class="text-lg font-semibold text-text-primary mb-2">Konfirmasi Logout</h3>
                     <p class="text-sm text-text-secondary mb-6">Apakah kamu yakin ingin keluar dari HubBite Seller?</p>
                     <div class="flex gap-3">
-                        <button @click="showLogoutModal = false" class="flex-1 px-4 py-2.5 border border-border rounded-xl text-sm font-medium text-text-primary hover:bg-gray-50 transition-colors">Batal</button>
-                        <form method="POST" action="{{ route('logout') }}" class="flex-1">
-                            @csrf
-                            <button type="submit" class="w-full px-4 py-2.5 bg-danger text-white rounded-xl text-sm font-medium hover:bg-red-600 transition-colors">Logout</button>
-                        </form>
+                        <button type="button" @click="showLogoutModal = false" class="flex-1 px-4 py-2.5 border border-border rounded-xl text-sm font-medium text-text-primary hover:bg-gray-50 transition-colors">Batal</button>
+                        <button type="button" @click="$store.auth.logout()" class="flex-1 px-4 py-2.5 bg-danger text-white rounded-xl text-sm font-medium hover:bg-red-600 transition-colors">Logout</button>
                     </div>
                 </div>
             </div>

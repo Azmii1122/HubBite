@@ -1,150 +1,155 @@
-<x-seller-layout title="Dashboard Seller - HubBite">
-    <div class="p-6 md:p-8 space-y-8">
-        <x-seller.header-controls :store="$store" :greeting="$greeting" subtitle="Pantau ringkasan pendapatan dan pesanan aktif warungmu hari ini." />
+<x-seller-layout>
+    <x-slot name="title">Dashboard Seller - HubBite</x-slot>
 
-        <!-- KPI Summary Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            <div class="bg-white rounded-2xl border border-border p-5 shadow-sm">
-                <span class="text-xs font-bold uppercase text-text-secondary">Pendapatan Hari Ini</span>
-                <p class="text-2xl font-extrabold text-text-primary mt-2">Rp {{ number_format($todayRevenue, 0, ',', '.') }}</p>
-                <p class="text-xs text-emerald-600 font-semibold mt-1">{{ $revenueChangePercent >= 0 ? '+' : '' }}{{ $revenueChangePercent }}% vs kemarin</p>
-            </div>
-            <div class="bg-white rounded-2xl border border-border p-5 shadow-sm">
-                <span class="text-xs font-bold uppercase text-text-secondary">Total Pesanan Hari Ini</span>
-                <p class="text-2xl font-extrabold text-text-primary mt-2">{{ $todayOrdersCount }}</p>
-                <p class="text-xs text-hubbite font-semibold mt-1">{{ $inProgressCount }} sedang berjalan</p>
-            </div>
-            <div class="bg-white rounded-2xl border border-border p-5 shadow-sm">
-                <span class="text-xs font-bold uppercase text-text-secondary">Pesanan Diterima Hari Ini</span>
-                <p class="text-2xl font-extrabold text-text-primary mt-2">{{ $summaryAcceptedToday }}</p>
-                <p class="text-xs text-text-secondary mt-1">Dine-in: {{ $dineInCount }} ({{ $occupiedTablesCount }} meja)</p>
-            </div>
-            <div class="bg-white rounded-2xl border border-border p-5 shadow-sm">
-                <span class="text-xs font-bold uppercase text-text-secondary">Status Operasional</span>
-                <p class="text-2xl font-extrabold mt-2 {{ $store->is_live ? 'text-emerald-600' : 'text-amber-600' }}">
-                    {{ $store->is_live ? 'LIVE' : 'OFFLINE' }}
-                </p>
-                <p class="text-xs text-text-secondary mt-1">Status toko: {{ strtoupper($store->store_status) }}</p>
-            </div>
-        </div>
+    <div class="p-6 lg:p-8 space-y-6"
+         x-data="{
+            loading: true,
+            greeting: 'Selamat Datang',
+            summary: {},
+            queues: { new: [], cooking: [], ready: [], recent_completed: [] },
+            bestSelling: [],
+            async init() {
+                await this.load();
+            },
+            async load() {
+                this.loading = true;
+                try {
+                    const res = await HubBiteApi.get('/seller/dashboard');
+                    this.greeting = res.data.greeting || 'Selamat Datang';
+                    this.summary = res.data.summary || {};
+                    this.queues = res.data.queues || { new: [], cooking: [], ready: [], recent_completed: [] };
+                    this.bestSelling = res.data.best_selling || [];
+                } catch (err) {
+                    Alpine.store('toast').error(err.message);
+                } finally {
+                    this.loading = false;
+                }
+            },
+            async updateOrderStatus(orderId, status) {
+                try {
+                    const res = await HubBiteApi.patch(`/seller/orders/${orderId}/status`, { status });
+                    Alpine.store('toast').success(res.message);
+                    await this.load();
+                } catch (err) {
+                    Alpine.store('toast').error(err.message);
+                }
+            },
+            async declineOrder(orderId) {
+                const reason = prompt('Alasan penolakan / pembatalan pesanan (opsional):') || '';
+                try {
+                    const res = await HubBiteApi.del(`/seller/orders/${orderId}`, { decline_reason: reason || null });
+                    Alpine.store('toast').success(res.message);
+                    await this.load();
+                } catch (err) {
+                    Alpine.store('toast').error(err.message);
+                }
+            }
+         }">
+        <x-seller.header-controls subtitle="Pantau omzet harian, antrean dapur, dan status warung secara real-time." />
 
-        <!-- Active Orders Pipeline -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <!-- 1. Pesanan Baru -->
-            <div class="bg-white rounded-2xl border border-border p-5 shadow-sm space-y-4">
-                <div class="flex items-center justify-between border-b border-border pb-3">
-                    <h2 class="font-bold text-text-primary">Pesanan Baru</h2>
-                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700">{{ $newOrders->count() }}</span>
+        <template x-if="loading">
+            <div class="bg-white rounded-2xl border border-border p-10 text-center text-sm text-text-secondary">Memuat data dashboard seller...</div>
+        </template>
+
+        <div x-show="!loading" x-cloak class="space-y-6">
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div class="bg-white rounded-2xl p-5 border border-border shadow-sm">
+                    <p class="text-xs font-semibold text-text-secondary">Pendapatan Hari Ini</p>
+                    <p class="text-2xl font-extrabold text-text-primary mt-2" x-text="HubBiteApi.formatRupiah(summary.today_revenue)"></p>
                 </div>
-                <div class="space-y-3">
-                    @forelse($newOrders as $ord)
-                        <div class="p-4 rounded-xl bg-gray-50 border border-border space-y-2">
-                            <div class="flex justify-between items-start">
-                                <div>
-                                    <span class="text-xs font-mono font-bold text-hubbite">{{ $ord->order_number }}</span>
-                                    <p class="text-sm font-bold text-text-primary">{{ $ord->customer_name }}</p>
+                <div class="bg-white rounded-2xl p-5 border border-border shadow-sm">
+                    <p class="text-xs font-semibold text-text-secondary">Pesanan Hari Ini</p>
+                    <p class="text-2xl font-extrabold text-hubbite mt-2" x-text="summary.today_orders_count || 0"></p>
+                </div>
+                <div class="bg-white rounded-2xl p-5 border border-border shadow-sm">
+                    <p class="text-xs font-semibold text-text-secondary">Sedang Diproses</p>
+                    <p class="text-2xl font-extrabold text-blue-600 mt-2" x-text="summary.in_progress_count || 0"></p>
+                </div>
+                <div class="bg-white rounded-2xl p-5 border border-border shadow-sm">
+                    <p class="text-xs font-semibold text-text-secondary">Diterima Hari Ini</p>
+                    <p class="text-2xl font-extrabold text-emerald-600 mt-2" x-text="summary.summary_accepted_today || 0"></p>
+                </div>
+            </div>
+
+            <!-- Kitchen Queues -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Pesanan Baru -->
+                <div class="bg-white rounded-2xl border border-border p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="font-bold text-text-primary">Pesanan Baru</h2>
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800" x-text="queues.new.length"></span>
+                    </div>
+                    <div class="space-y-3">
+                        <template x-for="order in queues.new" :key="order.id">
+                            <div class="p-4 rounded-xl bg-amber-50/50 border border-amber-200/70 space-y-2">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-xs font-extrabold text-gray-900" x-text="order.order_number"></span>
+                                    <span class="text-xs font-bold text-hubbite" x-text="HubBiteApi.formatRupiah(order.total)"></span>
                                 </div>
-                                <span class="text-xs font-extrabold">{{ $ord->formatted_total }}</span>
-                            </div>
-                            <div class="text-xs text-text-secondary space-y-0.5">
-                                @foreach($ord->items as $it)
-                                    <div>{{ $it->quantity }}x {{ $it->menu_name }}</div>
-                                @endforeach
-                            </div>
-                            <div class="flex gap-2 pt-2">
-                                <form method="POST" action="{{ route('seller.orders.updateStatus', $ord) }}" class="flex-1">
-                                    @csrf
-                                    @method('PATCH')
-                                    <input type="hidden" name="status" value="cooking">
-                                    <button type="submit" class="w-full py-1.5 rounded-lg bg-hubbite hover:bg-hubbite-dark text-white text-xs font-bold">
-                                        Terima & Masak
+                                <p class="text-xs text-gray-600" x-text="order.customer_name"></p>
+                                <div class="flex gap-2 pt-1">
+                                    <button type="button" @click="updateOrderStatus(order.id, 'cooking')"
+                                            class="flex-1 py-1.5 rounded-lg bg-hubbite text-white text-xs font-bold hover:bg-hubbite-dark">
+                                        Terima &amp; Masak
                                     </button>
-                                </form>
-                                <form method="POST" action="{{ route('seller.orders.updateStatus', $ord) }}">
-                                    @csrf
-                                    @method('PATCH')
-                                    <input type="hidden" name="status" value="declined">
-                                    <button type="submit" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">
+                                    <button type="button" @click="declineOrder(order.id)"
+                                            class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100">
                                         Tolak
                                     </button>
-                                </form>
-                            </div>
-                        </div>
-                    @empty
-                        <p class="text-xs text-text-secondary text-center py-6">Tidak ada pesanan baru.</p>
-                    @endforelse
-                </div>
-            </div>
-
-            <!-- 2. Sedang Dimasak -->
-            <div class="bg-white rounded-2xl border border-border p-5 shadow-sm space-y-4">
-                <div class="flex items-center justify-between border-b border-border pb-3">
-                    <h2 class="font-bold text-text-primary">Sedang Dimasak</h2>
-                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-700">{{ $cookingOrders->count() }}</span>
-                </div>
-                <div class="space-y-3">
-                    @forelse($cookingOrders as $ord)
-                        <div class="p-4 rounded-xl bg-gray-50 border border-border space-y-2">
-                            <div class="flex justify-between items-start">
-                                <div>
-                                    <span class="text-xs font-mono font-bold text-blue-600">{{ $ord->order_number }}</span>
-                                    <p class="text-sm font-bold text-text-primary">{{ $ord->customer_name }}</p>
                                 </div>
-                                <span class="text-xs font-extrabold">{{ $ord->formatted_total }}</span>
                             </div>
-                            <div class="text-xs text-text-secondary">
-                                @foreach($ord->items as $it)
-                                    <div>{{ $it->quantity }}x {{ $it->menu_name }}</div>
-                                @endforeach
-                            </div>
-                            <form method="POST" action="{{ route('seller.orders.updateStatus', $ord) }}" class="pt-2">
-                                @csrf
-                                @method('PATCH')
-                                <input type="hidden" name="status" value="ready">
-                                <button type="submit" class="w-full py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">
-                                    Tandai Siap Disajikan / Diantar
+                        </template>
+                        <p x-show="queues.new.length === 0" class="text-xs text-text-secondary text-center py-4">Tidak ada pesanan baru.</p>
+                    </div>
+                </div>
+
+                <!-- Sedang Dimasak -->
+                <div class="bg-white rounded-2xl border border-border p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="font-bold text-text-primary">Sedang Dimasak</h2>
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800" x-text="queues.cooking.length"></span>
+                    </div>
+                    <div class="space-y-3">
+                        <template x-for="order in queues.cooking" :key="order.id">
+                            <div class="p-4 rounded-xl bg-blue-50/50 border border-blue-200/70 space-y-2">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-xs font-extrabold text-gray-900" x-text="order.order_number"></span>
+                                    <span class="text-xs font-bold text-blue-700" x-text="HubBiteApi.formatRupiah(order.total)"></span>
+                                </div>
+                                <p class="text-xs text-gray-600" x-text="order.customer_name"></p>
+                                <button type="button" @click="updateOrderStatus(order.id, 'ready')"
+                                        class="w-full py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">
+                                    Tandai Siap
                                 </button>
-                            </form>
-                        </div>
-                    @empty
-                        <p class="text-xs text-text-secondary text-center py-6">Belum ada pesanan dimasak.</p>
-                    @endforelse
+                            </div>
+                        </template>
+                        <p x-show="queues.cooking.length === 0" class="text-xs text-text-secondary text-center py-4">Tidak ada yang sedang dimasak.</p>
+                    </div>
                 </div>
-            </div>
 
-            <!-- 3. Siap Disajikan / Diantar -->
-            <div class="bg-white rounded-2xl border border-border p-5 shadow-sm space-y-4">
-                <div class="flex items-center justify-between border-b border-border pb-3">
-                    <h2 class="font-bold text-text-primary">Siap / Diantar</h2>
-                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">{{ $readyOrders->count() }}</span>
-                </div>
-                <div class="space-y-3">
-                    @forelse($readyOrders as $ord)
-                        <div class="p-4 rounded-xl bg-gray-50 border border-border space-y-2">
-                            <div class="flex justify-between items-start">
-                                <div>
-                                    <span class="text-xs font-mono font-bold text-emerald-600">{{ $ord->order_number }}</span>
-                                    <p class="text-sm font-bold text-text-primary">{{ $ord->customer_name }}</p>
+                <!-- Siap Disajikan -->
+                <div class="bg-white rounded-2xl border border-border p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="font-bold text-text-primary">Siap Disajikan</h2>
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800" x-text="queues.ready.length"></span>
+                    </div>
+                    <div class="space-y-3">
+                        <template x-for="order in queues.ready" :key="order.id">
+                            <div class="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200/70 space-y-2">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-xs font-extrabold text-gray-900" x-text="order.order_number"></span>
+                                    <span class="text-xs font-bold text-emerald-700" x-text="HubBiteApi.formatRupiah(order.total)"></span>
                                 </div>
-                                <span class="text-xs font-extrabold">{{ $ord->formatted_total }}</span>
-                            </div>
-                            <div class="text-xs text-text-secondary">
-                                @foreach($ord->items as $it)
-                                    <div>{{ $it->quantity }}x {{ $it->menu_name }}</div>
-                                @endforeach
-                            </div>
-                            <form method="POST" action="{{ route('seller.orders.updateStatus', $ord) }}" class="pt-2">
-                                @csrf
-                                @method('PATCH')
-                                <input type="hidden" name="status" value="completed">
-                                <button type="submit" class="w-full py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                                <p class="text-xs text-gray-600" x-text="order.customer_name"></p>
+                                <button type="button" @click="updateOrderStatus(order.id, 'completed')"
+                                        class="w-full py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">
                                     Selesaikan Pesanan
                                 </button>
-                            </form>
-                        </div>
-                    @empty
-                        <p class="text-xs text-text-secondary text-center py-6">Belum ada pesanan siap antar.</p>
-                    @endforelse
+                            </div>
+                        </template>
+                        <p x-show="queues.ready.length === 0" class="text-xs text-text-secondary text-center py-4">Belum ada pesanan siap.</p>
+                    </div>
                 </div>
             </div>
         </div>

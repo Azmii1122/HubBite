@@ -4,6 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="api-key" content="{{ config('services.hubbite.api_key') }}">
 
         <title>{{ $title ?? config('app.name', 'HubBite') }}</title>
 
@@ -34,8 +35,8 @@
         </div>
 
         <!-- Floating Cart Bar (untuk Customer saat keranjang terisi) -->
-        @if(Auth::check() && Auth::user()->isBuyer() && !request()->routeIs('customer.checkout.*'))
-            <div x-show="totalItems > 0" x-cloak class="fixed bottom-5 inset-x-0 z-40 px-4">
+        @if(!request()->routeIs('customer.checkout.*'))
+            <div x-show="$store.auth.isBuyer && totalItems > 0" x-cloak class="fixed bottom-5 inset-x-0 z-40 px-4">
                 <div class="max-w-xl mx-auto bg-gray-900 text-white rounded-2xl px-5 py-3.5 shadow-2xl flex items-center justify-between gap-4">
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 rounded-xl bg-brand-500 text-white flex items-center justify-center font-extrabold text-sm">
@@ -86,10 +87,13 @@
         <!-- Toast Notification -->
         <div class="fixed top-4 right-4 z-[60] space-y-2" x-data>
             <template x-for="toast in $store.toast.items" :key="toast.id">
-                <div class="flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg bg-gray-900 text-white text-xs font-bold">
+                <div class="flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-white text-xs font-bold"
+                     :class="toast.type === 'error' ? 'bg-red-600' : (toast.type === 'success' ? 'bg-emerald-700' : 'bg-gray-900')">
                     <span x-text="toast.message"></span>
                 </div>
             </template>
         </div>
+
+        @stack('scripts')
     </body>
 </html>

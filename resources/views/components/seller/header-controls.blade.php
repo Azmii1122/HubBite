@@ -1,55 +1,54 @@
-@props(['store', 'greeting' => 'Selamat Datang', 'subtitle' => "Pantau perkembangan toko dan pesananmu hari ini."])
+@props(['greeting' => 'Selamat Datang', 'subtitle' => 'Pantau perkembangan toko dan pesananmu hari ini.'])
 
-<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6" x-data="{
-    crowdOpen: false,
-    currentCrowd: '{{ $store->crowd_status }}',
-    storeOpen: {{ $store->store_status === 'open' ? 'true' : 'false' }},
-    async setCrowd(val) {
-        this.currentCrowd = val;
-        this.crowdOpen = false;
-        try {
-            const res = await fetch('{{ route('seller.store.updateCrowd') }}', {
-                method: 'PATCH',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify({ crowd_status: val })
-            });
-            const data = await res.json();
-            if (data.success) {
-                Alpine.store('toast').success(data.message);
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6"
+     x-data="{
+        crowdOpen: false,
+        store: null,
+        currentCrowd: 'low',
+        storeOpen: true,
+        async init() {
+            const cached = this.$store.auth.user?.store;
+            if (cached) {
+                this.applyStore(cached);
             }
-        } catch (e) {
-            Alpine.store('toast').error('Gagal memperbarui crowd status');
-        }
-    },
-    async toggleStore() {
-        this.storeOpen = !this.storeOpen;
-        const newStatus = this.storeOpen ? 'open' : 'closed';
-        try {
-            const res = await fetch('{{ route('seller.store.updateStatus') }}', {
-                method: 'PATCH',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify({ store_status: newStatus })
+            window.addEventListener('hubbite:store-updated', (e) => {
+                if (e.detail) this.applyStore(e.detail);
             });
-            const data = await res.json();
-            if (data.success) {
-                Alpine.store('toast').success(data.message);
+            try {
+                const res = await HubBiteApi.get('/seller/store');
+                this.applyStore(res.data);
+            } catch {}
+        },
+        applyStore(s) {
+            this.store = s;
+            this.currentCrowd = s?.crowd_status || 'low';
+            this.storeOpen = (s?.store_status || 'open') === 'open';
+        },
+        async setCrowd(val) {
+            this.currentCrowd = val;
+            this.crowdOpen = false;
+            try {
+                const res = await HubBiteApi.patch('/seller/store/crowd', { crowd_status: val });
+                this.applyStore(res.data);
+                Alpine.store('toast').success(res.message);
+            } catch (e) {
+                Alpine.store('toast').error(e.message || 'Gagal memperbarui crowd status');
             }
-        } catch (e) {
-            Alpine.store('toast').error('Gagal memperbarui status toko');
+        },
+        async toggleStore() {
+            const newStatus = this.storeOpen ? 'closed' : 'open';
+            try {
+                const res = await HubBiteApi.patch('/seller/store/status', { store_status: newStatus });
+                this.applyStore(res.data);
+                Alpine.store('toast').success(res.message);
+            } catch (e) {
+                Alpine.store('toast').error(e.message || 'Gagal memperbarui status toko');
+            }
         }
-    }
-}">
+     }">
     <div>
         <h1 class="text-2xl md:text-3xl font-bold text-text-primary">
-            {{ $greeting }}, <span class="text-hubbite">{{ $store->store_name }}</span>
+            {{ $greeting }}, <span class="text-hubbite" x-text="store?.store_name || $store.auth.user?.store?.store_name || 'Warung Anda'"></span>
         </h1>
         <p class="text-text-secondary text-sm mt-1">{{ $subtitle }}</p>
     </div>

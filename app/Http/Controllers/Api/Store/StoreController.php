@@ -111,6 +111,22 @@ class StoreController extends Controller
     }
 
     /**
+     * Tab 1: Show store owner identity & store contact.
+     */
+    public function showAccount(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $store = $this->storeService->requireStoreForUser($user);
+
+        return $this->successResponse([
+            'account' => UserResource::make($user)->resolve(),
+            'contact' => $store->contact,
+            'store_id' => $store->id,
+            'store_name' => $store->store_name,
+        ], 'Profil pemilik toko berhasil diambil.');
+    }
+
+    /**
      * Tab 1: Update store owner identity & store contact.
      */
     public function updateAccount(Request $request): JsonResponse

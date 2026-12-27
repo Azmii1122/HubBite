@@ -4,6 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="api-key" content="{{ config('services.hubbite.api_key') }}">
 
         <title>{{ $title ?? config('app.name', 'HubBite') }}</title>
 
@@ -14,10 +15,11 @@
 
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+        <style>[x-cloak] { display: none !important; }</style>
     </head>
     <body class="font-sans antialiased bg-white text-gray-900">
         <div class="min-h-screen grid grid-cols-1 lg:grid-cols-12">
-            <!-- Left Brand Panel (Full-height, non-floating) -->
+            <!-- Left Brand Panel -->
             <aside class="hidden lg:flex lg:col-span-5 flex-col justify-between bg-gradient-to-br from-orange-500 via-brand-500 to-amber-500 text-white p-10 xl:p-14">
                 <div>
                     <a href="{{ route('home') }}" class="inline-flex items-center gap-3 font-extrabold text-xl text-white">
@@ -64,7 +66,7 @@
                 </div>
             </aside>
 
-            <!-- Right Form Surface (Flat, full-height, non-floating) -->
+            <!-- Right Form Surface -->
             <div class="lg:col-span-7 flex flex-col min-h-screen bg-white">
                 <header class="flex items-center justify-between px-6 sm:px-10 py-5 border-b border-gray-100">
                     <a href="{{ route('home') }}" class="flex items-center gap-2 font-extrabold text-lg text-brand-500 lg:invisible">
@@ -85,6 +87,16 @@
                     </div>
                 </main>
             </div>
+        </div>
+
+        <!-- Toast Notification -->
+        <div class="fixed top-4 right-4 z-[60] space-y-2" x-data>
+            <template x-for="toast in $store.toast.items" :key="toast.id">
+                <div class="flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-white text-xs font-bold"
+                     :class="toast.type === 'error' ? 'bg-red-600' : 'bg-gray-900'">
+                    <span x-text="toast.message"></span>
+                </div>
+            </template>
         </div>
     </body>
 </html>

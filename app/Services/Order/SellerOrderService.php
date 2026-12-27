@@ -195,6 +195,34 @@ class SellerOrderService
     }
 
     /**
+     * Decline a new order or cancel an order currently being cooked.
+     *
+     * @return array{success: bool, order: Order, message: string}
+     */
+    public function declineOrder(Store $store, Order $order, ?string $declineReason = null): array
+    {
+        if ($order->store_id !== $store->id) {
+            abort(403, 'Akses tidak diizinkan.');
+        }
+
+        $targetStatus = match ($order->order_status) {
+            Order::STATUS_NEW => Order::STATUS_DECLINED,
+            Order::STATUS_COOKING => Order::STATUS_CANCELLED,
+            default => null,
+        };
+
+        if ($targetStatus === null) {
+            return [
+                'success' => false,
+                'order' => $order,
+                'message' => "Pesanan dengan status '{$order->order_status}' tidak dapat ditolak atau dibatalkan.",
+            ];
+        }
+
+        return $this->updateStatus($store, $order, $targetStatus, $declineReason);
+    }
+
+    /**
      * Stream a CSV export of store orders.
      *
      * @param  array<string, mixed>  $filters

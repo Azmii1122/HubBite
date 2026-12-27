@@ -1,230 +1,179 @@
 <x-app-layout>
     <x-slot name="title">Riwayat Pesanan - HubBite</x-slot>
 
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        <div class="flex items-center justify-between">
-            <div>
-                <h1 class="text-3xl font-black text-gray-900 tracking-tight">Riwayat Pesanan</h1>
-                <p class="text-sm text-gray-500">Pantau status pesanan makananmu dan berikan rating setelah pesanan selesai</p>
-            </div>
-            <a href="{{ route('customer.dashboard') }}" class="text-xs font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1">
-                <i class="fa-solid fa-plus"></i> Pesan Menu Baru
-            </a>
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24 space-y-6"
+         x-data="{
+            orders: [],
+            loading: true,
+            reviewModalOpen: false,
+            reviewForm: { order_id: null, review_id: null, rating: 5, comment: '' },
+            savingReview: false,
+            async init() {
+                const user = await HubBiteApi.requireAuth('buyer');
+                if (!user) return;
+                await this.loadOrders();
+            },
+            async loadOrders() {
+                this.loading = true;
+                try {
+                    const res = await HubBiteApi.get('/customer/orders');
+                    this.orders = res.data || [];
+                } catch (err) {
+                    Alpine.store('toast').error(err.message);
+                } finally {
+                    this.loading = false;
+                }
+            },
+            openReviewModal(order) {
+                this.reviewForm = {
+                    order_id: order.id,
+                    review_id: order.review?.id || null,
+                    rating: order.review?.rating || 5,
+                    comment: order.review?.comment || '',
+                };
+                this.reviewModalOpen = true;
+            },
+            async submitReview() {
+                this.savingReview = true;
+                try {
+                    if (this.reviewForm.review_id) {
+                        const res = await HubBiteApi.put(`/customer/reviews/${this.reviewForm.review_id}`, {
+                            rating: this.reviewForm.rating,
+                            comment: this.reviewForm.comment,
+                        });
+                        Alpine.store('toast').success(res.message);
+                    } else {
+                        const res = await HubBiteApi.post(`/customer/orders/${this.reviewForm.order_id}/review`, {
+                            rating: this.reviewForm.rating,
+                            comment: this.reviewForm.comment,
+                        });
+                        Alpine.store('toast').success(res.message);
+                    }
+                    this.reviewModalOpen = false;
+                    await this.loadOrders();
+                } catch (err) {
+                    Alpine.store('toast').error(err.message);
+                } finally {
+                    this.savingReview = false;
+                }
+            },
+            async deleteReview(reviewId) {
+                if (!confirm('Hapus ulasan ini?')) return;
+                try {
+                    const res = await HubBiteApi.del(`/customer/reviews/${reviewId}`);
+                    Alpine.store('toast').success(res.message);
+                    await this.loadOrders();
+                } catch (err) {
+                    Alpine.store('toast').error(err.message);
+                }
+            },
+            async cancelOrder(orderCode) {
+                if (!confirm('Batalkan pesanan ini?')) return;
+                try {
+                    const res = await HubBiteApi.del(`/customer/checkout/${orderCode}`);
+                    Alpine.store('toast').success(res.message);
+                    await this.loadOrders();
+                } catch (err) {
+                    Alpine.store('toast').error(err.message);
+                }
+            }
+         }">
+        <div>
+            <h1 class="text-2xl font-black text-gray-900">Riwayat Pesanan</h1>
+            <p class="text-sm text-gray-500">Pantau status pesananmu dan berikan ulasan setelah pesanan selesai.</p>
         </div>
 
-        @if(session('success'))
-            <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-semibold text-emerald-800">
-                {{ session('success') }}
-            </div>
-        @endif
+        <template x-if="loading">
+            <div class="bg-white rounded-3xl p-8 text-center text-sm text-gray-400">Memuat riwayat pesanan...</div>
+        </template>
 
-        @if($errors->any())
-            <div class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm font-semibold text-red-700">
-                {{ $errors->first() }}
-            </div>
-        @endif
-
-        @if($orders->isEmpty())
-            <div class="bg-white rounded-3xl p-12 text-center border border-gray-100 shadow-sm">
-                <div class="w-16 h-16 bg-orange-50 text-brand-500 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">
-                    <i class="fa-solid fa-receipt"></i>
-                </div>
-                <h3 class="text-lg font-bold text-gray-800">Belum Ada Pesanan</h3>
-                <p class="text-xs text-gray-400 mt-1 mb-6">Kamu belum pernah memesan makanan melalui HubBite.</p>
-                <a href="{{ route('customer.dashboard') }}" class="inline-block bg-brand-500 hover:bg-brand-600 text-white font-bold px-6 py-2.5 rounded-2xl text-xs transition-colors shadow-md">
-                    Pesan Sekarang
-                </a>
-            </div>
-        @else
-            <div class="space-y-4">
-                @foreach($orders as $ord)
-                    <div class="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
-                        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 border-b border-gray-100 gap-2">
-                            <div>
-                                <span class="text-xs font-mono font-bold text-gray-400">{{ $ord->order_code }}</span>
-                                <h3 class="text-base font-bold text-gray-900 mt-0.5">
-                                    {{ $ord->store->store_name ?? 'HubBite Resto' }}
-                                </h3>
-                                <p class="text-[11px] text-gray-400">{{ $ord->created_at?->format('d M Y, H:i') }} WIB</p>
-                            </div>
-
-                            <div class="flex items-center gap-2">
-                                <span class="px-3 py-1 rounded-full text-xs font-bold uppercase
-                                    @if($ord->order_status === 'completed') bg-emerald-50 text-emerald-600 border border-emerald-200
-                                    @elseif($ord->order_status === 'cooking') bg-blue-50 text-blue-600 border border-blue-200
-                                    @elseif($ord->order_status === 'ready') bg-indigo-50 text-indigo-600 border border-indigo-200
-                                    @elseif(in_array($ord->order_status, ['declined', 'cancelled'])) bg-red-50 text-red-600 border border-red-200
-                                    @else bg-amber-50 text-amber-600 border border-amber-200
-                                    @endif">
-                                    {{ $ord->order_status }}
-                                </span>
-                                <span class="px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600 uppercase">
-                                    {{ $ord->payment_method }} ({{ $ord->payment_status }})
-                                </span>
-                            </div>
+        <div x-show="!loading" class="space-y-4">
+            <template x-for="order in orders" :key="order.id">
+                <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-bold text-gray-400" x-text="`${order.order_code} • ${HubBiteApi.formatDate(order.created_at)}`"></p>
+                            <h3 class="text-lg font-extrabold text-gray-900" x-text="order.store?.store_name || 'Warung HubBite'"></h3>
                         </div>
-
-                        <div class="py-4 space-y-2">
-                            @foreach($ord->items as $it)
-                                <div class="flex items-center justify-between text-xs text-gray-600">
-                                    <span>{{ $it->quantity }}x {{ $it->menu_name }}</span>
-                                    <span class="font-semibold text-gray-800">Rp {{ number_format($it->subtotal, 0, ',', '.') }}</span>
-                                </div>
-                            @endforeach
-                            <div class="flex items-center justify-between text-xs text-gray-400 pt-1">
-                                <span>Ongkir ({{ $ord->delivery_type }})</span>
-                                <span>Rp {{ number_format($ord->delivery_fee, 0, ',', '.') }}</span>
-                            </div>
-                            @if($ord->voucher_code && (float) $ord->discount_amount > 0)
-                                <div class="flex items-center justify-between text-xs text-emerald-600 font-semibold">
-                                    <span>Diskon Voucher ({{ $ord->voucher_code }})</span>
-                                    <span>- Rp {{ number_format((float) $ord->discount_amount, 0, ',', '.') }}</span>
-                                </div>
-                            @endif
-                        </div>
-
-                        <div class="pt-4 border-t border-gray-100 flex items-center justify-between">
-                            <span class="text-xs text-gray-400">Total Pembayaran</span>
-                            <span class="text-base font-black text-brand-600">
-                                Rp {{ number_format($ord->total, 0, ',', '.') }}
-                            </span>
-                        </div>
-
-                        {{-- Rating & Review Section (Hanya untuk pesanan selesai / completed) --}}
-                        @if($ord->order_status === \App\Models\Order::STATUS_COMPLETED)
-                            <div class="mt-4 pt-4 border-t border-gray-100"
-                                 x-data="{
-                                     rating: {{ $ord->review?->rating ?? 0 }},
-                                     hoverRating: 0,
-                                     editing: false,
-                                     showForm: false
-                                 }">
-                                @if($ord->review)
-                                    {{-- Existing Review View --}}
-                                    <div x-show="!editing" class="rounded-2xl bg-brand-50/60 border border-brand-100 p-4 space-y-2">
-                                        <div class="flex flex-wrap items-center justify-between gap-2">
-                                            <div class="flex items-center gap-1.5">
-                                                @for($s = 1; $s <= 5; $s++)
-                                                    <i class="fa-solid fa-star text-sm {{ $s <= $ord->review->rating ? 'text-amber-400' : 'text-gray-300' }}"></i>
-                                                @endfor
-                                                <span class="ml-1 text-xs font-extrabold text-gray-800">{{ $ord->review->rating }}/5</span>
-                                            </div>
-
-                                            <div class="flex items-center gap-3">
-                                                <button type="button"
-                                                        @click="editing = true"
-                                                        class="text-xs font-bold text-brand-600 hover:text-brand-700">
-                                                    <i class="fa-solid fa-pen-to-square mr-1"></i>Edit
-                                                </button>
-                                                <form method="POST"
-                                                      action="{{ route('customer.reviews.destroy', $ord->review) }}"
-                                                      onsubmit="return confirm('Hapus rating dan ulasan ini?')">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="text-xs font-bold text-red-500 hover:text-red-700">
-                                                        <i class="fa-solid fa-trash mr-1"></i>Hapus
-                                                    </button>
-                                                </form>
-                                            </div>
-                                        </div>
-
-                                        @if($ord->review->comment)
-                                            <p class="text-xs text-gray-700 leading-relaxed">{{ $ord->review->comment }}</p>
-                                        @else
-                                            <p class="text-xs text-gray-400 italic">Tidak ada komentar tambahan.</p>
-                                        @endif
-                                    </div>
-
-                                    {{-- Edit Existing Review Form --}}
-                                    <form x-show="editing" x-cloak method="POST" action="{{ route('customer.reviews.update', $ord->review) }}" class="rounded-2xl bg-gray-50 border border-gray-200 p-4 space-y-3">
-                                        @csrf
-                                        @method('PUT')
-                                        <div class="flex items-center justify-between">
-                                            <span class="text-xs font-bold text-gray-700">Edit Rating & Ulasan</span>
-                                            <button type="button" @click="editing = false" class="text-xs font-semibold text-gray-400 hover:text-gray-600">Batal</button>
-                                        </div>
-
-                                        <input type="hidden" name="rating" :value="rating" required>
-                                        <div class="flex items-center gap-1.5">
-                                            @for($s = 1; $s <= 5; $s++)
-                                                <button type="button"
-                                                        @click="rating = {{ $s }}"
-                                                        @mouseenter="hoverRating = {{ $s }}"
-                                                        @mouseleave="hoverRating = 0"
-                                                        class="text-xl transition-transform hover:scale-110 focus:outline-none">
-                                                    <i class="fa-solid fa-star"
-                                                       :class="(hoverRating || rating) >= {{ $s }} ? 'text-amber-400' : 'text-gray-300'"></i>
-                                                </button>
-                                            @endfor
-                                            <span class="ml-2 text-xs font-bold text-gray-600" x-text="rating > 0 ? rating + ' / 5 Bintang' : 'Pilih bintang (wajib)'"></span>
-                                        </div>
-
-                                        <textarea name="comment"
-                                                  rows="2"
-                                                  placeholder="Tulis komentar tentang makanan (opsional)..."
-                                                  class="w-full rounded-xl border-gray-200 text-xs text-gray-900 focus:border-brand-500 focus:ring-brand-500">{{ old('comment', $ord->review->comment) }}</textarea>
-
-                                        <div class="flex justify-end">
-                                            <button type="submit"
-                                                    :disabled="rating < 1"
-                                                    class="bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white px-4 py-2 rounded-xl text-xs font-bold transition">
-                                                Simpan Perubahan
-                                            </button>
-                                        </div>
-                                    </form>
-                                @else
-                                    {{-- Prompt to Give Rating --}}
-                                    <div x-show="!showForm" class="flex items-center justify-between">
-                                        <span class="text-xs text-gray-500">Pesanan sudah selesai. Bagaimana makanannya?</span>
-                                        <button type="button"
-                                                @click="showForm = true"
-                                                class="border border-brand-500 text-brand-600 hover:bg-brand-500 hover:text-white px-4 py-1.5 rounded-xl text-xs font-bold transition">
-                                            ★ Beri Rating
-                                        </button>
-                                    </div>
-
-                                    {{-- Create New Review Form --}}
-                                    <form x-show="showForm" x-cloak method="POST" action="{{ route('customer.orders.review.store', $ord) }}" class="rounded-2xl bg-brand-50/50 border border-brand-100 p-4 space-y-3">
-                                        @csrf
-                                        <div class="flex items-center justify-between">
-                                            <span class="text-xs font-bold text-gray-800">Beri Rating Pesanan Ini</span>
-                                            <button type="button" @click="showForm = false" class="text-xs font-semibold text-gray-400 hover:text-gray-600">Tutup</button>
-                                        </div>
-
-                                        <input type="hidden" name="rating" :value="rating > 0 ? rating : ''" required>
-                                        <div class="flex items-center gap-1.5">
-                                            @for($s = 1; $s <= 5; $s++)
-                                                <button type="button"
-                                                        @click="rating = {{ $s }}"
-                                                        @mouseenter="hoverRating = {{ $s }}"
-                                                        @mouseleave="hoverRating = 0"
-                                                        class="text-2xl transition-transform hover:scale-110 focus:outline-none">
-                                                    <i class="fa-solid fa-star"
-                                                       :class="(hoverRating || rating) >= {{ $s }} ? 'text-amber-400' : 'text-gray-300'"></i>
-                                                </button>
-                                            @endfor
-                                            <span class="ml-2 text-xs font-bold text-gray-600" x-text="rating > 0 ? rating + ' / 5 Bintang' : 'Pilih 1-5 bintang'"></span>
-                                        </div>
-
-                                        <textarea name="comment"
-                                                  rows="2"
-                                                  placeholder="Ceritakan pengalaman atau rasa makanannya (opsional)..."
-                                                  class="w-full rounded-xl border-gray-200 bg-white text-xs text-gray-900 focus:border-brand-500 focus:ring-brand-500"></textarea>
-
-                                        <div class="flex justify-end">
-                                            <button type="submit"
-                                                    :disabled="rating < 1"
-                                                    class="bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white px-5 py-2 rounded-xl text-xs font-bold transition">
-                                                Kirim Rating
-                                            </button>
-                                        </div>
-                                    </form>
-                                @endif
-                            </div>
-                        @endif
+                        <span class="px-3 py-1 rounded-full text-xs font-bold border"
+                              :class="HubBiteApi.statusMeta(order.order_status).cls"
+                              x-text="HubBiteApi.statusMeta(order.order_status).label"></span>
                     </div>
-                @endforeach
+
+                    <div class="bg-gray-50 rounded-2xl p-4 space-y-1.5 text-sm">
+                        <template x-for="item in (order.items || [])" :key="item.id">
+                            <div class="flex justify-between">
+                                <span x-text="`${item.quantity}x ${item.menu_name}`"></span>
+                                <span class="font-bold" x-text="HubBiteApi.formatRupiah(item.subtotal)"></span>
+                            </div>
+                        </template>
+                        <div class="pt-2 border-t border-gray-200 flex justify-between font-black">
+                            <span>Total</span>
+                            <span class="text-brand-600" x-text="HubBiteApi.formatRupiah(order.total)"></span>
+                        </div>
+                    </div>
+
+                    <!-- Review & Actions -->
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="text-xs text-gray-500">
+                            <span x-show="order.decline_reason" class="text-red-600 font-semibold" x-text="'Alasan: ' + order.decline_reason"></span>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button type="button" x-show="order.order_status === 'new'"
+                                    @click="cancelOrder(order.order_code)"
+                                    class="px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">
+                                Batalkan Pesanan
+                            </button>
+
+                            <template x-if="order.order_status === 'completed' && !order.review">
+                                <button type="button" @click="openReviewModal(order)"
+                                        class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold">
+                                    ★ Beri Ulasan
+                                </button>
+                            </template>
+
+                            <template x-if="order.review">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold text-amber-500" x-text="'★ '.repeat(order.review.rating)"></span>
+                                    <button type="button" @click="openReviewModal(order)"
+                                            class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 text-xs font-bold">Edit Ulasan</button>
+                                    <button type="button" @click="deleteReview(order.review.id)"
+                                            class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-bold">Hapus</button>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <div x-show="orders.length === 0" class="bg-white rounded-3xl p-10 text-center text-sm text-gray-400 border border-gray-100">
+                Belum ada riwayat pesanan.
             </div>
-        @endif
+        </div>
+
+        <!-- Review Modal -->
+        <div x-show="reviewModalOpen" x-cloak class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+            <div @click.outside="reviewModalOpen = false" class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+                <h3 class="text-lg font-extrabold text-gray-900" x-text="reviewForm.review_id ? 'Edit Ulasan' : 'Beri Rating & Ulasan'"></h3>
+                <div class="flex items-center gap-2">
+                    <template x-for="star in [1, 2, 3, 4, 5]" :key="star">
+                        <button type="button" @click="reviewForm.rating = star"
+                                class="text-2xl transition"
+                                :class="star <= reviewForm.rating ? 'text-amber-400' : 'text-gray-300'">★</button>
+                    </template>
+                </div>
+                <textarea x-model="reviewForm.comment" rows="3" placeholder="Bagaimana rasa dan pelayanannya?"
+                          class="w-full rounded-xl border-gray-200 bg-gray-50 px-4 py-2.5 text-sm"></textarea>
+                <div class="flex justify-end gap-2">
+                    <button type="button" @click="reviewModalOpen = false" class="px-4 py-2 rounded-xl bg-gray-100 text-xs font-bold">Batal</button>
+                    <button type="button" @click="submitReview()" :disabled="savingReview"
+                            class="px-5 py-2 rounded-xl bg-brand-500 text-white text-xs font-bold">
+                        <span x-show="!savingReview">Simpan Ulasan</span>
+                        <span x-show="savingReview" x-cloak>Menyimpan...</span>
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 </x-app-layout>

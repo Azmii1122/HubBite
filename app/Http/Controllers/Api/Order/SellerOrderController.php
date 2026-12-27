@@ -92,6 +92,33 @@ class SellerOrderController extends Controller
     }
 
     /**
+     * Decline or cancel an incoming/active order owned by the seller's store.
+     */
+    public function destroy(Request $request, Order $order): JsonResponse
+    {
+        $store = $this->storeService->requireStoreForUser($request->user());
+
+        $validated = $request->validate([
+            'decline_reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $result = $this->orderService->declineOrder(
+            $store,
+            $order,
+            $validated['decline_reason'] ?? null,
+        );
+
+        if (! $result['success']) {
+            return $this->errorResponse($result['message'], 422);
+        }
+
+        return $this->successResponse(
+            OrderResource::make($result['order'])->resolve(),
+            $result['message'],
+        );
+    }
+
+    /**
      * Export seller orders to CSV.
      */
     public function export(Request $request): StreamedResponse

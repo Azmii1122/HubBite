@@ -1,62 +1,77 @@
-<x-seller-layout title="Analytics - HubBite Seller">
-    <div class="p-6 md:p-8 space-y-6">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <x-seller.header-controls :store="$store" greeting="Analitik Penjualan" subtitle="Ringkasan performa penjualan, pengunjung, dan konversi tokomu." />
-            <div class="flex items-center gap-2 shrink-0 self-start">
-                <a href="{{ route('seller.analytics.kitchen') }}" class="px-3.5 py-2 rounded-xl bg-white border border-border text-xs font-bold hover:border-hubbite">Efisiensi Dapur</a>
-                <a href="{{ route('seller.analytics.optimization') }}" class="px-3.5 py-2 rounded-xl bg-white border border-border text-xs font-bold hover:border-hubbite">Optimasi Menu</a>
-                <a href="{{ route('seller.analytics.export', ['period' => $period]) }}" class="px-3.5 py-2 rounded-xl bg-gray-900 text-white text-xs font-bold">Export CSV</a>
+<x-seller-layout>
+    <x-slot name="title">Analitik Penjualan - HubBite Seller</x-slot>
+
+    <div class="p-6 lg:p-8 space-y-6"
+         x-data="{
+            period: '30days',
+            metrics: {},
+            chart: { labels: [], revenue_data: [] },
+            loading: true,
+            async init() {
+                await this.load();
+            },
+            async load() {
+                this.loading = true;
+                try {
+                    const res = await HubBiteApi.get('/seller/analytics', { period: this.period });
+                    this.metrics = res.data.metrics || {};
+                    this.chart = res.data.chart || { labels: [], revenue_data: [] };
+                } catch (err) {
+                    Alpine.store('toast').error(err.message);
+                } finally {
+                    this.loading = false;
+                }
+            },
+            async exportCsv() {
+                try {
+                    await HubBiteApi.download('/seller/analytics/export', 'seller_analytics.csv', { period: this.period });
+                } catch (err) {
+                    Alpine.store('toast').error(err.message);
+                }
+            }
+         }">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-text-primary">Analytics Overview</h1>
+                <p class="text-sm text-text-secondary">Ringkasan performa penjualan, pengunjung, dan konversi toko.</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <a href="{{ route('seller.analytics.kitchen') }}" class="px-4 py-2 rounded-xl bg-white border border-border text-xs font-bold">Kitchen</a>
+                <a href="{{ route('seller.analytics.optimization') }}" class="px-4 py-2 rounded-xl bg-white border border-border text-xs font-bold">Optimization</a>
+                <select x-model="period" @change="load()" class="rounded-xl border-gray-200 bg-white px-3 py-2 text-xs font-bold">
+                    <option value="today">Hari Ini</option>
+                    <option value="7days">7 Hari</option>
+                    <option value="30days">30 Hari</option>
+                </select>
+                <button type="button" @click="exportCsv()" class="px-4 py-2 rounded-xl bg-gray-900 text-white text-xs font-bold">Export CSV</button>
             </div>
         </div>
 
-        <div class="flex gap-2">
-            @foreach(['today' => 'Hari Ini', '7days' => '7 Hari', '30days' => '30 Hari'] as $p => $lbl)
-                <a href="{{ route('seller.analytics.index', ['period' => $p]) }}"
-                   class="px-4 py-2 rounded-full text-xs font-bold {{ $period === $p ? 'bg-hubbite text-white' : 'bg-white border border-border text-text-secondary' }}">
-                    {{ $lbl }}
-                </a>
-            @endforeach
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <div class="bg-white rounded-2xl border border-border p-6 shadow-sm">
-                <span class="text-xs font-bold uppercase text-text-secondary">Total Penjualan</span>
-                <p class="text-2xl font-extrabold text-text-primary mt-2">Rp {{ number_format($totalSales, 0, ',', '.') }}</p>
-                <p class="text-xs text-emerald-600 font-semibold mt-1">Pertumbuhan: {{ $salesGrowth }}%</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-border">
+                <p class="text-xs font-semibold text-text-secondary">Total Penjualan</p>
+                <p class="text-2xl font-extrabold text-gray-900 mt-2" x-text="HubBiteApi.formatRupiah(metrics.total_sales)"></p>
             </div>
-            <div class="bg-white rounded-2xl border border-border p-6 shadow-sm">
-                <span class="text-xs font-bold uppercase text-text-secondary">Pengunjung Unik</span>
-                <p class="text-2xl font-extrabold text-text-primary mt-2">{{ $uniqueVisitors }}</p>
-                <p class="text-xs text-text-secondary mt-1">Pertumbuhan: {{ $visitorGrowth }}%</p>
+            <div class="bg-white rounded-2xl p-5 border border-border">
+                <p class="text-xs font-semibold text-text-secondary">Pengunjung Unik</p>
+                <p class="text-2xl font-extrabold text-hubbite mt-2" x-text="metrics.unique_visitors || 0"></p>
             </div>
-            <div class="bg-white rounded-2xl border border-border p-6 shadow-sm">
-                <span class="text-xs font-bold uppercase text-text-secondary">Tingkat Konversi</span>
-                <p class="text-2xl font-extrabold text-hubbite mt-2">{{ $conversionRate }}%</p>
-                <p class="text-xs text-emerald-600 font-semibold mt-1">+{{ $conversionGrowth }}%</p>
+            <div class="bg-white rounded-2xl p-5 border border-border">
+                <p class="text-xs font-semibold text-text-secondary">Conversion Rate</p>
+                <p class="text-2xl font-extrabold text-emerald-600 mt-2" x-text="(metrics.conversion_rate || 0) + '%'"></p>
             </div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-border p-6 shadow-sm">
-            <h3 class="font-bold text-text-primary mb-4">Ringkasan Harian</h3>
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-border text-xs">
-                    <thead>
-                        <tr>
-                            <th class="py-2 text-left text-text-secondary">Tanggal</th>
-                            <th class="py-2 text-right text-text-secondary">Pendapatan (x Rp 1.000)</th>
-                            <th class="py-2 text-right text-text-secondary">Order Selesai</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-border">
-                        @foreach($chartLabels as $idx => $label)
-                            <tr>
-                                <td class="py-2.5 font-semibold">{{ $label }}</td>
-                                <td class="py-2.5 text-right font-bold">Rp {{ number_format(($revenueData[$idx] ?? 0) * 1000, 0, ',', '.') }}</td>
-                                <td class="py-2.5 text-right">{{ $completedOrdersData[$idx] ?? 0 }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+        <div class="bg-white rounded-2xl border border-border p-6">
+            <h2 class="text-base font-bold text-gray-900 mb-4">Tren Pendapatan Harian</h2>
+            <div class="space-y-2">
+                <template x-for="(label, idx) in chart.labels" :key="idx">
+                    <div class="flex items-center justify-between text-xs py-1.5 border-b border-gray-50">
+                        <span class="font-semibold text-gray-600" x-text="label"></span>
+                        <span class="font-bold text-gray-900" x-text="HubBiteApi.formatRupiah(chart.revenue_data[idx] || 0)"></span>
+                    </div>
+                </template>
+                <p x-show="!loading && chart.labels.length === 0" class="text-xs text-gray-400 text-center py-4">Belum ada data grafik.</p>
             </div>
         </div>
     </div>

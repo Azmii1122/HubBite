@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'hubbite' => [
+        'api_key' => env('API_KEY', 'hubbite_public_api_key_2026'),
+    ],
+
 ];

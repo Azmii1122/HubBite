@@ -1,115 +1,166 @@
-<x-seller-layout title="Order History & Status - HubBite Seller">
-    <div class="p-6 md:p-8 space-y-6">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <x-seller.header-controls :store="$store" greeting="Kelola Pesanan" subtitle="Terima, masak, selesaikan, atau ekspor riwayat pesanan warungmu." />
+<x-seller-layout>
+    <x-slot name="title">Manajemen Pesanan - HubBite Seller</x-slot>
 
-            <a href="{{ route('seller.orders.export', request()->query()) }}"
-               class="inline-flex items-center gap-2 px-4 py-2.5 bg-gray-900 hover:bg-gray-800 text-white rounded-xl text-xs font-bold shrink-0 self-start">
+    <div class="p-6 lg:p-8 space-y-6"
+         x-data="{
+            orders: [],
+            meta: {},
+            stats: {},
+            filters: { search: '', status: 'all', time: 'all', page: 1 },
+            loading: true,
+            async init() {
+                await this.loadOrders();
+            },
+            async loadOrders(page = 1) {
+                this.filters.page = page;
+                this.loading = true;
+                try {
+                    const res = await HubBiteApi.get('/seller/orders', this.filters);
+                    this.orders = res.data || [];
+                    this.meta = res.meta || {};
+                    this.stats = res.meta?.stats || {};
+                } catch (err) {
+                    Alpine.store('toast').error(err.message);
+                } finally {
+                    this.loading = false;
+                }
+            },
+            async updateStatus(orderId, status) {
+                try {
+                    const res = await HubBiteApi.patch(`/seller/orders/${orderId}/status`, { status });
+                    Alpine.store('toast').success(res.message);
+                    await this.loadOrders(this.filters.page);
+                } catch (err) {
+                    Alpine.store('toast').error(err.message);
+                }
+            },
+            async declineOrder(orderId) {
+                const reason = prompt('Alasan penolakan / pembatalan pesanan:') || '';
+                try {
+                    const res = await HubBiteApi.del(`/seller/orders/${orderId}`, { decline_reason: reason || null });
+                    Alpine.store('toast').success(res.message);
+                    await this.loadOrders(this.filters.page);
+                } catch (err) {
+                    Alpine.store('toast').error(err.message);
+                }
+            },
+            async exportCsv() {
+                try {
+                    await HubBiteApi.download('/seller/orders/export', 'seller_orders.csv', {
+                        time: this.filters.time,
+                        status: this.filters.status,
+                    });
+                } catch (err) {
+                    Alpine.store('toast').error(err.message);
+                }
+            }
+         }">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-text-primary">Order History &amp; Queue</h1>
+                <p class="text-sm text-text-secondary">Kelola pesanan masuk, proses dapur, dan penolakan pesanan via REST API.</p>
+            </div>
+            <button type="button" @click="exportCsv()"
+                    class="inline-flex items-center justify-center gap-2 bg-gray-900 hover:bg-gray-800 text-white px-5 py-2.5 rounded-xl text-sm font-bold">
                 Export CSV
-            </a>
+            </button>
         </div>
 
-        <!-- Filter Tabs -->
-        <div class="flex flex-wrap gap-2">
-            @foreach(['all' => 'Semua', 'new' => 'Baru', 'cooking' => 'Dimasak', 'ready' => 'Siap', 'completed' => 'Selesai', 'cancelled' => 'Ditolak/Batal'] as $key => $label)
-                <a href="{{ route('seller.orders.index', ['status' => $key, 'search' => $search]) }}"
-                   class="px-4 py-2 rounded-full text-xs font-bold transition {{ $statusFilter === $key ? 'bg-hubbite text-white' : 'bg-white border border-border text-text-secondary hover:border-hubbite' }}">
-                    {{ $label }} ({{ $statusCounts[$key] ?? 0 }})
-                </a>
-            @endforeach
+        <!-- Stats -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-border">
+                <p class="text-xs font-semibold text-text-secondary">Pesanan Selesai</p>
+                <p class="text-2xl font-extrabold text-emerald-600 mt-1" x-text="stats.total_completed || 0"></p>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-border">
+                <p class="text-xs font-semibold text-text-secondary">Total Pendapatan</p>
+                <p class="text-2xl font-extrabold text-text-primary mt-1" x-text="HubBiteApi.formatRupiah(stats.total_revenue)"></p>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-border">
+                <p class="text-xs font-semibold text-text-secondary">Ditolak / Dibatalkan</p>
+                <p class="text-2xl font-extrabold text-red-600 mt-1" x-text="`${stats.total_cancelled || 0} (${stats.cancel_ratio || 0}%)`"></p>
+            </div>
         </div>
 
-        <!-- Search Form -->
-        <form method="GET" action="{{ route('seller.orders.index') }}" class="flex gap-2 max-w-md">
-            <input type="hidden" name="status" value="{{ $statusFilter }}">
-            <input type="text" name="search" value="{{ $search }}" placeholder="Cari kode pesanan atau nama pelanggan..."
-                   class="flex-1 px-4 py-2.5 bg-white border border-border rounded-xl text-xs focus:ring-1 focus:ring-hubbite focus:outline-none">
-            <button type="submit" class="px-4 py-2.5 bg-hubbite text-white rounded-xl text-xs font-bold">Cari</button>
-        </form>
+        <!-- Filters -->
+        <div class="bg-white rounded-2xl border border-border p-4 flex flex-col md:flex-row gap-3">
+            <input type="text" x-model="filters.search" @keydown.enter="loadOrders(1)" placeholder="Cari kode pesanan atau nama pelanggan..."
+                   class="flex-1 rounded-xl border-gray-200 bg-gray-50 px-4 py-2 text-sm">
+            <select x-model="filters.status" @change="loadOrders(1)" class="rounded-xl border-gray-200 bg-gray-50 px-4 py-2 text-sm">
+                <option value="all">Semua Status</option>
+                <option value="new">Baru</option>
+                <option value="cooking">Dimasak</option>
+                <option value="ready">Siap</option>
+                <option value="completed">Selesai</option>
+                <option value="cancelled">Ditolak / Batal</option>
+            </select>
+            <select x-model="filters.time" @change="loadOrders(1)" class="rounded-xl border-gray-200 bg-gray-50 px-4 py-2 text-sm">
+                <option value="all">Semua Waktu</option>
+                <option value="today">Hari Ini</option>
+                <option value="7days">7 Hari</option>
+                <option value="30days">30 Hari</option>
+            </select>
+            <button type="button" @click="loadOrders(1)" class="bg-hubbite text-white px-5 py-2 rounded-xl text-sm font-bold">Filter</button>
+        </div>
 
-        <!-- Orders Table -->
-        <div class="bg-white rounded-2xl border border-border shadow-sm overflow-hidden">
+        <!-- Table -->
+        <div class="bg-white rounded-2xl border border-border overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-border">
-                    <thead class="bg-gray-50">
+                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                    <thead class="bg-gray-50 text-xs font-bold uppercase text-gray-500">
                         <tr>
-                            <th class="px-6 py-3 text-left text-xs font-bold text-text-secondary uppercase">Order</th>
-                            <th class="px-6 py-3 text-left text-xs font-bold text-text-secondary uppercase">Pelanggan</th>
-                            <th class="px-6 py-3 text-left text-xs font-bold text-text-secondary uppercase">Item</th>
-                            <th class="px-6 py-3 text-left text-xs font-bold text-text-secondary uppercase">Total</th>
-                            <th class="px-6 py-3 text-left text-xs font-bold text-text-secondary uppercase">Status</th>
-                            <th class="px-6 py-3 text-center text-xs font-bold text-text-secondary uppercase">Aksi Status</th>
+                            <th class="px-5 py-3 text-left">Order</th>
+                            <th class="px-5 py-3 text-left">Pelanggan</th>
+                            <th class="px-5 py-3 text-left">Total</th>
+                            <th class="px-5 py-3 text-left">Status</th>
+                            <th class="px-5 py-3 text-right">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-border">
-                        @forelse($orders as $order)
-                            <tr>
-                                <td class="px-6 py-4 whitespace-nowrap">
-                                    <a href="{{ route('seller.orders.show', $order) }}" class="text-xs font-mono font-bold text-hubbite hover:underline">
-                                        {{ $order->order_number }}
-                                    </a>
-                                    <span class="block text-[11px] text-text-secondary">{{ $order->created_at?->format('d M Y H:i') }}</span>
+                    <tbody class="divide-y divide-gray-100">
+                        <template x-for="order in orders" :key="order.id">
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-5 py-4">
+                                    <p class="font-bold text-gray-900" x-text="order.order_number"></p>
+                                    <p class="text-xs text-gray-400" x-text="HubBiteApi.formatDate(order.created_at)"></p>
                                 </td>
-                                <td class="px-6 py-4">
-                                    <p class="text-sm font-bold text-text-primary">{{ $order->customer_name }}</p>
-                                    <p class="text-xs text-text-secondary">{{ strtoupper($order->service_type) }} • {{ $order->customer_location ?? $order->delivery_address }}</p>
+                                <td class="px-5 py-4">
+                                    <p class="font-semibold text-gray-800" x-text="order.customer_name"></p>
+                                    <p class="text-xs text-gray-400" x-text="order.delivery_address || '-'"></p>
                                 </td>
-                                <td class="px-6 py-4 text-xs text-text-secondary">
-                                    @foreach($order->items as $it)
-                                        <div>{{ $it->quantity }}x {{ $it->menu_name }}</div>
-                                    @endforeach
+                                <td class="px-5 py-4 font-bold text-gray-900" x-text="HubBiteApi.formatRupiah(order.total)"></td>
+                                <td class="px-5 py-4">
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-bold border"
+                                          :class="HubBiteApi.statusMeta(order.order_status).cls"
+                                          x-text="HubBiteApi.statusMeta(order.order_status).label"></span>
                                 </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-extrabold text-text-primary">
-                                    {{ $order->formatted_total }}
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap">
-                                    <span class="px-2.5 py-1 rounded-full text-xs font-bold uppercase bg-gray-100 text-gray-800">
-                                        {{ $order->order_status }}
-                                    </span>
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-center">
+                                <td class="px-5 py-4 text-right">
                                     <div class="inline-flex items-center gap-1.5">
-                                        @if($order->order_status === 'new')
-                                            <form method="POST" action="{{ route('seller.orders.updateStatus', $order) }}">
-                                                @csrf @method('PATCH')
-                                                <input type="hidden" name="status" value="cooking">
-                                                <button class="px-3 py-1.5 rounded-lg bg-hubbite text-white text-xs font-bold">Masak</button>
-                                            </form>
-                                            <form method="POST" action="{{ route('seller.orders.updateStatus', $order) }}">
-                                                @csrf @method('PATCH')
-                                                <input type="hidden" name="status" value="declined">
-                                                <button class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-bold">Tolak</button>
-                                            </form>
-                                        @elseif($order->order_status === 'cooking')
-                                            <form method="POST" action="{{ route('seller.orders.updateStatus', $order) }}">
-                                                @csrf @method('PATCH')
-                                                <input type="hidden" name="status" value="ready">
-                                                <button class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">Siap</button>
-                                            </form>
-                                        @elseif($order->order_status === 'ready')
-                                            <form method="POST" action="{{ route('seller.orders.updateStatus', $order) }}">
-                                                @csrf @method('PATCH')
-                                                <input type="hidden" name="status" value="completed">
-                                                <button class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Selesai</button>
-                                            </form>
-                                        @else
-                                            <a href="{{ route('seller.orders.show', $order) }}" class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-bold">Detail</a>
-                                        @endif
+                                        <a :href="`/seller/orders/${order.id}`" class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-bold">Detail</a>
+                                        <button type="button" x-show="order.order_status === 'new'" @click="updateStatus(order.id, 'cooking')"
+                                                class="px-3 py-1.5 rounded-lg bg-hubbite text-white text-xs font-bold">Masak</button>
+                                        <button type="button" x-show="order.order_status === 'cooking'" @click="updateStatus(order.id, 'ready')"
+                                                class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">Siap</button>
+                                        <button type="button" x-show="order.order_status === 'ready'" @click="updateStatus(order.id, 'completed')"
+                                                class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Selesai</button>
+                                        <button type="button" x-show="['new', 'cooking'].includes(order.order_status)" @click="declineOrder(order.id)"
+                                                class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-bold">Tolak</button>
                                     </div>
                                 </td>
                             </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="px-6 py-10 text-center text-sm text-text-secondary">Tidak ada pesanan.</td>
-                            </tr>
-                        @endforelse
+                        </template>
+                        <tr x-show="!loading && orders.length === 0">
+                            <td colspan="5" class="px-5 py-8 text-center text-gray-400">Tidak ada pesanan ditemukan.</td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
-
-            @if($orders->hasPages())
-                <div class="px-6 py-4 border-t border-border">{{ $orders->links() }}</div>
-            @endif
+            <div x-show="meta.last_page > 1" class="px-5 py-3 border-t border-gray-100 flex items-center justify-between text-xs">
+                <span x-text="`Halaman ${meta.current_page} dari ${meta.last_page} (Total ${meta.total})`"></span>
+                <div class="flex gap-2">
+                    <button type="button" :disabled="meta.current_page <= 1" @click="loadOrders(meta.current_page - 1)" class="px-3 py-1.5 rounded-lg bg-gray-100 disabled:opacity-40 font-bold">Prev</button>
+                    <button type="button" :disabled="meta.current_page >= meta.last_page" @click="loadOrders(meta.current_page + 1)" class="px-3 py-1.5 rounded-lg bg-gray-100 disabled:opacity-40 font-bold">Next</button>
+                </div>
+            </div>
         </div>
     </div>
 </x-seller-layout>

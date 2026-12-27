@@ -1,42 +1,89 @@
 @extends('layouts.admin')
 
-@section('title', 'Tambah Menu Baru (Admin)')
+@section('title', 'Tambah Menu Admin')
 
 @section('content')
-    <div class="max-w-4xl mx-auto">
-        <div class="mb-6">
-            <a href="{{ route('admin.menus.index') }}"
-               class="inline-flex items-center gap-2 text-xs font-bold text-gray-500 hover:text-orange-600 transition mb-3">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                </svg>
-                <span>Kembali ke Moderasi Menu</span>
-            </a>
-            <h1 class="text-2xl font-extrabold text-gray-900 tracking-tight">Tambah Menu Baru</h1>
-            <p class="text-sm text-gray-500 mt-1">Tambahkan menu baru secara langsung ke warung pilihan Anda.</p>
-        </div>
-
-        <div class="bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-sm">
-            <form method="POST" action="{{ route('admin.menus.store') }}" enctype="multipart/form-data" class="space-y-6">
-                @csrf
-
-                @include('admin.menus._form', [
-                    'stores' => $stores,
-                    'categories' => $categories,
-                    'preselectedStoreId' => $preselectedStoreId,
-                ])
-
-                <div class="pt-4 border-t border-gray-100 flex items-center justify-end gap-3">
-                    <a href="{{ route('admin.menus.index') }}"
-                       class="px-5 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-bold transition">
-                        Batal
-                    </a>
-                    <button type="submit"
-                            class="px-6 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-bold shadow-sm shadow-orange-500/20 transition">
-                        Simpan Menu
-                    </button>
-                </div>
-            </form>
-        </div>
+<div class="max-w-2xl space-y-6"
+     x-data="{
+        stores: [],
+        categories: [],
+        form: { store_id: '', category_id: '', name: '', price: '', stock: 10, description: '', availability_status: true },
+        imageFile: null,
+        submitting: false,
+        async init() {
+            try {
+                const [sRes, mRes] = await Promise.all([
+                    HubBiteApi.get('/admin/stores', { per_page: 50 }),
+                    HubBiteApi.get('/admin/menus', { per_page: 1 }),
+                ]);
+                this.stores = sRes.data || [];
+                this.categories = mRes.meta?.categories || [];
+                if (this.stores.length) this.form.store_id = this.stores[0].id;
+                if (this.categories.length) this.form.category_id = this.categories[0].id;
+            } catch {}
+        },
+        async submit() {
+            this.submitting = true;
+            try {
+                const fd = new FormData();
+                Object.entries(this.form).forEach(([k, v]) => fd.append(k, typeof v === 'boolean' ? (v ? '1' : '0') : v));
+                if (this.imageFile) fd.append('image', this.imageFile);
+                const res = await HubBiteApi.upload('/admin/menus', fd, 'POST');
+                Alpine.store('toast').success(res.message);
+                window.location.href = '{{ route('admin.menus.index') }}';
+            } catch (err) {
+                Alpine.store('toast').error(err.message);
+            } finally {
+                this.submitting = false;
+            }
+        }
+     }">
+    <div class="flex items-center justify-between">
+        <h1 class="text-2xl font-extrabold text-gray-900">Tambah Menu (Admin)</h1>
+        <a href="{{ route('admin.menus.index') }}" class="text-sm font-bold text-gray-500">← Kembali</a>
     </div>
+
+    <form @submit.prevent="submit()" class="bg-white rounded-2xl border border-gray-200 p-6 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Toko</label>
+                <select x-model="form.store_id" required class="w-full rounded-xl border-gray-200 bg-gray-50 px-4 py-2.5 text-sm">
+                    <template x-for="s in stores" :key="s.id"><option :value="s.id" x-text="s.store_name"></option></template>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Kategori</label>
+                <select x-model="form.category_id" required class="w-full rounded-xl border-gray-200 bg-gray-50 px-4 py-2.5 text-sm">
+                    <template x-for="c in categories" :key="c.id"><option :value="c.id" x-text="c.name"></option></template>
+                </select>
+            </div>
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Nama Menu</label>
+            <input type="text" x-model="form.name" required class="w-full rounded-xl border-gray-200 bg-gray-50 px-4 py-2.5 text-sm">
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Harga (Rp)</label>
+                <input type="number" x-model="form.price" min="0" required class="w-full rounded-xl border-gray-200 bg-gray-50 px-4 py-2.5 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1">Stok</label>
+                <input type="number" x-model="form.stock" min="0" required class="w-full rounded-xl border-gray-200 bg-gray-50 px-4 py-2.5 text-sm">
+            </div>
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Deskripsi</label>
+            <textarea x-model="form.description" rows="3" class="w-full rounded-xl border-gray-200 bg-gray-50 px-4 py-2.5 text-sm"></textarea>
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Foto Menu</label>
+            <input type="file" accept="image/*" @change="imageFile = $event.target.files[0]" class="w-full text-xs">
+        </div>
+        <button type="submit" :disabled="submitting" class="bg-orange-500 text-white px-6 py-2.5 rounded-xl text-sm font-bold">
+            <span x-show="!submitting">Simpan Menu</span>
+            <span x-show="submitting" x-cloak>Menyimpan...</span>
+        </button>
+    </form>
+</div>
 @endsection
