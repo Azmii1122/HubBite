@@ -1,0 +1,972 @@
+{
+  "info": {
+    "name": "HubBite API Collection",
+    "description": "Koleksi endpoint REST API HubBite (Sanctum Bearer Token). Urutan folder: Auth & Profile -> Pembeli (Customer) -> Seller (Merchant) -> Admin.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000" },
+    { "key": "token", "value": "" },
+    { "key": "warung_slug", "value": "dafka-kitchen" },
+    { "key": "order_code", "value": "" },
+    { "key": "order_id", "value": "1" },
+    { "key": "menu_id", "value": "1" },
+    { "key": "user_id", "value": "1" },
+    { "key": "store_id", "value": "1" },
+    { "key": "review_id", "value": "1" },
+    { "key": "voucher_id", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "0. Auth & Profile",
+      "item": [
+        {
+          "name": "Register (Buyer)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data && res.data.token) {",
+                  "    pm.collectionVariables.set('token', res.data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"Mahasiswa Baru\",\n  \"email\": \"mahasiswa@hubbite.test\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\"\n}"
+            },
+            "url": "{{base_url}}/api/auth/register"
+          }
+        },
+        {
+          "name": "Login (Auto-Save Bearer Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data && res.data.token) {",
+                  "    pm.collectionVariables.set('token', res.data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"mahasiswa@hubbite.test\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": "{{base_url}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Me (Current User)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/auth/me"
+          }
+        },
+        {
+          "name": "Update Password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"password123\",\n  \"password\": \"newpassword123\",\n  \"password_confirmation\": \"newpassword123\"\n}"
+            },
+            "url": "{{base_url}}/api/auth/password"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/auth/logout"
+          }
+        },
+        {
+          "name": "Get Profile",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/profile"
+          }
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"Mahasiswa Updated\",\n  \"email\": \"mahasiswa@hubbite.test\"\n}"
+            },
+            "url": "{{base_url}}/api/profile"
+          }
+        },
+        {
+          "name": "Delete Account",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"password123\"\n}"
+            },
+            "url": "{{base_url}}/api/profile"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Pembeli (Customer)",
+      "item": [
+        {
+          "name": "Customer Dashboard Catalog",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/customer/dashboard?q="
+          }
+        },
+        {
+          "name": "Warung Detail & Active Menus",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/customer/warung/{{warung_slug}}"
+          }
+        },
+        {
+          "name": "List Active Vouchers",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/customer/vouchers"
+          }
+        },
+        {
+          "name": "Apply / Preview Voucher",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"voucher_code\": \"HB-MAHASISWA5K\",\n  \"subtotal\": 36000\n}"
+            },
+            "url": "{{base_url}}/api/customer/checkout/apply-voucher"
+          }
+        },
+        {
+          "name": "Checkout Process",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data) {",
+                  "    if (res.data.order_code) pm.collectionVariables.set('order_code', res.data.order_code);",
+                  "    if (res.data.id) pm.collectionVariables.set('order_id', String(res.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"Andi Mahasiswa\",\n  \"delivery_address\": \"Asrama Putra Gedung 2\",\n  \"delivery_type\": \"reguler\",\n  \"delivery_fee\": 3000,\n  \"notes\": \"Tidak pedas\",\n  \"payment_method\": \"tunai\",\n  \"voucher_code\": \"HB-MAHASISWA5K\",\n  \"items\": [\n    {\n      \"menu_id\": 1,\n      \"quantity\": 2,\n      \"notes\": \"Tambah kerupuk\"\n    }\n  ],\n  \"subtotal\": 36000,\n  \"total\": 34000\n}"
+            },
+            "url": "{{base_url}}/api/customer/checkout/process"
+          }
+        },
+        {
+          "name": "Confirm Payment",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/customer/checkout/confirm/{{order_code}}"
+          }
+        },
+        {
+          "name": "Checkout Success Receipt",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/customer/checkout/success/{{order_code}}"
+          }
+        },
+        {
+          "name": "Customer Orders History",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/customer/orders"
+          }
+        },
+        {
+          "name": "Customer Order Detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/customer/orders/{{order_id}}"
+          }
+        },
+        {
+          "name": "List My Reviews",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/customer/reviews"
+          }
+        },
+        {
+          "name": "Create Rating & Review (Completed Order)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data && res.data.id) {",
+                  "    pm.collectionVariables.set('review_id', String(res.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Makanannya enak banget dan cepat sampai!\"\n}"
+            },
+            "url": "{{base_url}}/api/customer/orders/{{order_id}}/review"
+          }
+        },
+        {
+          "name": "Update Rating & Review",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 4,\n  \"comment\": \"Rasanya mantap, porsinya pas.\"\n}"
+            },
+            "url": "{{base_url}}/api/customer/reviews/{{review_id}}"
+          }
+        },
+        {
+          "name": "Delete Rating & Review",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/customer/reviews/{{review_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Seller (Merchant)",
+      "item": [
+        {
+          "name": "Seller Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/seller/dashboard?trend_period=7days"
+          }
+        },
+        {
+          "name": "Get Store Info",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/seller/store"
+          }
+        },
+        {
+          "name": "Update Store Status (open/closed)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store_status\": \"open\"\n}"
+            },
+            "url": "{{base_url}}/api/seller/store/status"
+          }
+        },
+        {
+          "name": "Update Store Crowd (low/medium/high)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"crowd_status\": \"medium\"\n}"
+            },
+            "url": "{{base_url}}/api/seller/store/crowd"
+          }
+        },
+        {
+          "name": "Toggle Store Go Live",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/seller/store/go-live"
+          }
+        },
+        {
+          "name": "Get Seller Settings (Account & Store)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/seller/settings"
+          }
+        },
+        {
+          "name": "Update Seller Account & Contact (Tab 1)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"Pemilik Warung\",\n  \"email\": \"seller@hubbite.test\",\n  \"contact\": \"081234567890\"\n}"
+            },
+            "url": "{{base_url}}/api/seller/settings/account"
+          }
+        },
+        {
+          "name": "Update Seller Password (Tab 1)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"password123\",\n  \"password\": \"newpassword123\",\n  \"password_confirmation\": \"newpassword123\"\n}"
+            },
+            "url": "{{base_url}}/api/seller/settings/password"
+          }
+        },
+        {
+          "name": "Update Store Operational & Banner (Tab 2)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store_name\": \"Warung Geprek Mantap\",\n  \"address\": \"Jl. Telekomunikasi No. 1\",\n  \"description\": \"Ayam geprek terenak di kampus\",\n  \"opening_time\": \"08:00\",\n  \"closing_time\": \"21:00\",\n  \"banner_image_url\": \"https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1200&q=80\"\n}"
+            },
+            "url": "{{base_url}}/api/seller/settings"
+          }
+        },
+        {
+          "name": "List Menus",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/seller/menus?search=&category=semua"
+          }
+        },
+        {
+          "name": "Create Menu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data && res.data.id) {",
+                  "    pm.collectionVariables.set('menu_id', String(res.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ayam Geprek Jumbo\",\n  \"category_id\": 1,\n  \"price\": 22000,\n  \"description\": \"Pedas mantap\",\n  \"stock\": 15,\n  \"availability_status\": true\n}"
+            },
+            "url": "{{base_url}}/api/seller/menus"
+          }
+        },
+        {
+          "name": "Show Menu Detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/seller/menus/{{menu_id}}"
+          }
+        },
+        {
+          "name": "Update Menu",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ayam Geprek Keju\",\n  \"category_id\": 1,\n  \"price\": 25000,\n  \"description\": \"Dengan keju lumer\",\n  \"stock\": 20,\n  \"availability_status\": true\n}"
+            },
+            "url": "{{base_url}}/api/seller/menus/{{menu_id}}"
+          }
+        },
+        {
+          "name": "Toggle Menu Availability",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/seller/menus/{{menu_id}}/toggle"
+          }
+        },
+        {
+          "name": "Delete Menu",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/seller/menus/{{menu_id}}"
+          }
+        },
+        {
+          "name": "List Seller Orders",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/seller/orders?time=all&status=all"
+          }
+        },
+        {
+          "name": "Show Seller Order Detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/seller/orders/{{order_id}}"
+          }
+        },
+        {
+          "name": "Update Seller Order Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"cooking\"\n}"
+            },
+            "url": "{{base_url}}/api/seller/orders/{{order_id}}/status"
+          }
+        },
+        {
+          "name": "Export Seller Orders (CSV)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/seller/orders/export?time=all"
+          }
+        },
+        {
+          "name": "Seller Analytics Overview",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/seller/analytics?period=30days"
+          }
+        },
+        {
+          "name": "Seller Analytics Kitchen",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/seller/analytics/kitchen"
+          }
+        },
+        {
+          "name": "Seller Analytics Optimization",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/seller/analytics/optimization"
+          }
+        },
+        {
+          "name": "Export Seller Analytics (CSV)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/seller/analytics/export?period=30days"
+          }
+        },
+        {
+          "name": "List Store Reviews & Ratings",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/seller/reviews?rating=all&search="
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Admin",
+      "item": [
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/users?search=&role=semua"
+          }
+        },
+        {
+          "name": "Create User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data && res.data.user_id) {",
+                  "    pm.collectionVariables.set('user_id', String(res.data.user_id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"User Baru\",\n  \"email\": \"userbaru@hubbite.test\",\n  \"role\": \"buyer\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\"\n}"
+            },
+            "url": "{{base_url}}/api/admin/users"
+          }
+        },
+        {
+          "name": "Show User Detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/users/{{user_id}}"
+          }
+        },
+        {
+          "name": "Update User",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"User Updated\",\n  \"email\": \"userbaru@hubbite.test\",\n  \"role\": \"merchant\"\n}"
+            },
+            "url": "{{base_url}}/api/admin/users/{{user_id}}"
+          }
+        },
+        {
+          "name": "Delete User",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/users/{{user_id}}"
+          }
+        },
+        {
+          "name": "List Stores (Moderasi Seller)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/stores?search=&status=semua"
+          }
+        },
+        {
+          "name": "Create Store Manual",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data && res.data.id) {",
+                  "    pm.collectionVariables.set('store_id', String(res.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store_name\": \"Warung Baru Admin\",\n  \"campus_hub\": \"Campus Hub - Selatan\",\n  \"category\": \"Aneka Masakan\",\n  \"address\": \"Kantin Gedung C\",\n  \"contact\": \"081234567890\",\n  \"opening_time\": \"08:00\",\n  \"closing_time\": \"21:00\",\n  \"store_status\": \"open\",\n  \"crowd_status\": \"low\",\n  \"is_live\": true,\n  \"is_verified\": true\n}"
+            },
+            "url": "{{base_url}}/api/admin/stores"
+          }
+        },
+        {
+          "name": "Show Store Detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/stores/{{store_id}}"
+          }
+        },
+        {
+          "name": "Update Store",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store_name\": \"Warung Baru Updated\",\n  \"campus_hub\": \"Campus Hub - Central\",\n  \"category\": \"Paket Hemat\",\n  \"opening_time\": \"09:00\",\n  \"closing_time\": \"22:00\",\n  \"store_status\": \"open\",\n  \"crowd_status\": \"medium\",\n  \"is_live\": true,\n  \"is_verified\": true\n}"
+            },
+            "url": "{{base_url}}/api/admin/stores/{{store_id}}"
+          }
+        },
+        {
+          "name": "Delete Store",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/stores/{{store_id}}"
+          }
+        },
+        {
+          "name": "List All Menus (Moderasi Menu)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/menus?search=&category=semua&availability=semua"
+          }
+        },
+        {
+          "name": "Create Menu (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data && res.data.id) {",
+                  "    pm.collectionVariables.set('menu_id', String(res.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store_id\": 1,\n  \"category_id\": 1,\n  \"name\": \"Ayam Bakar Madu Admin\",\n  \"description\": \"Menu yang ditambahkan lewat moderasi admin.\",\n  \"price\": 23000,\n  \"stock\": 30,\n  \"availability_status\": true\n}"
+            },
+            "url": "{{base_url}}/api/admin/menus"
+          }
+        },
+        {
+          "name": "Show Menu Detail (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/menus/{{menu_id}}"
+          }
+        },
+        {
+          "name": "Update Menu (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store_id\": 1,\n  \"category_id\": 1,\n  \"name\": \"Ayam Bakar Madu Spesial\",\n  \"price\": 25000,\n  \"stock\": 40,\n  \"availability_status\": true\n}"
+            },
+            "url": "{{base_url}}/api/admin/menus/{{menu_id}}"
+          }
+        },
+        {
+          "name": "Toggle Menu Availability (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/menus/{{menu_id}}/toggle"
+          }
+        },
+        {
+          "name": "Delete Menu (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/menus/{{menu_id}}"
+          }
+        },
+        {
+          "name": "List Orders",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/orders?search=&status=semua"
+          }
+        },
+        {
+          "name": "Create Order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data && res.data.id) {",
+                  "    pm.collectionVariables.set('order_id', String(res.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"Budi Kampus\",\n  \"item_name\": \"Nasi Goreng Spesial\",\n  \"total_price\": 25000,\n  \"order_status\": \"new\",\n  \"delivery_address\": \"Gedung TULT\"\n}"
+            },
+            "url": "{{base_url}}/api/admin/orders"
+          }
+        },
+        {
+          "name": "Show Order Detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/orders/{{order_id}}"
+          }
+        },
+        {
+          "name": "Update Order",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_status\": \"completed\",\n  \"payment_status\": \"paid\"\n}"
+            },
+            "url": "{{base_url}}/api/admin/orders/{{order_id}}"
+          }
+        },
+        {
+          "name": "Delete Order",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/orders/{{order_id}}"
+          }
+        },
+        {
+          "name": "Generate Voucher Code",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prefix\": \"HB\",\n  \"length\": 8\n}"
+            },
+            "url": "{{base_url}}/api/admin/vouchers/generate-code"
+          }
+        },
+        {
+          "name": "List Vouchers (Filter Aktif / Tidak Aktif)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/vouchers?search=&status=semua"
+          }
+        },
+        {
+          "name": "Create Voucher",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.success && res.data && res.data.id) {",
+                  "    pm.collectionVariables.set('voucher_id', String(res.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"\",\n  \"name\": \"Diskon Mahasiswa Hemat 20%\",\n  \"description\": \"Berlaku untuk seluruh gerai HubBite.\",\n  \"discount_type\": \"percentage\",\n  \"discount_value\": 20,\n  \"min_order_amount\": 15000,\n  \"max_discount\": 10000,\n  \"usage_limit\": 100,\n  \"is_active\": true\n}"
+            },
+            "url": "{{base_url}}/api/admin/vouchers"
+          }
+        },
+        {
+          "name": "Show Voucher Detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/vouchers/{{voucher_id}}"
+          }
+        },
+        {
+          "name": "Update Voucher",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"HB-HEMAT25\",\n  \"name\": \"Diskon Mahasiswa 25%\",\n  \"discount_type\": \"percentage\",\n  \"discount_value\": 25,\n  \"min_order_amount\": 20000,\n  \"max_discount\": 12000,\n  \"usage_limit\": 50,\n  \"is_active\": true\n}"
+            },
+            "url": "{{base_url}}/api/admin/vouchers/{{voucher_id}}"
+          }
+        },
+        {
+          "name": "Toggle Voucher Active Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/vouchers/{{voucher_id}}/toggle"
+          }
+        },
+        {
+          "name": "Delete Voucher",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/admin/vouchers/{{voucher_id}}"
+          }
+        }
+      ]
+    }
+  ]
+}

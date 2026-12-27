@@ -1,0 +1,14 @@
+{
+  "dbml": {
+    "entry": "database/schema.dbml"
+  },
+  "diagram": {
+    "id": "6b1a1b6cf1ee1b9ff5c64f7d",
+    "workspaceId": ""
+  },
+  "document": {
+    "source": "file",
+    "workspaceUrlName": "",
+    "projectUrlName": ""
+  }
+}
